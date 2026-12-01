@@ -162,5 +162,7 @@ kept until the next failure, which the operator message names and the mail sends
 good report). PRODUCT REMOVE runs STOP ALL, every user's job. Verified 2026-12-01 on x86 and AXPBOX
 with a copy under another job name and a stand-in for VUPDATE CHECK: with the procedure replaced by a
 new ;1 while queued, the job ran and requeued itself, and an old-style job beside it failed with File
-not found; both message lines kept through later good runs; STOP ALL removed the job. Not yet run: an
-install of the kit, STOP ALL against another user's job, the mail.
+not found; both message lines kept through later good runs; STOP ALL removed the job. Both kits
+installed over 0.1.1 the same day (x86 interactive, AXPBOX in batch): the sign-in kept, CHECK working,
+the post-install warning shown, START's job on the job file. Not yet run: its first real 02:00 run, an
+upgrade from 0.1.2, STOP ALL against another user's job, the mail.
