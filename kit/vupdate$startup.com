@@ -7,8 +7,8 @@ $!
 $!     $ @SYS$STARTUP:VUPDATE$STARTUP.COM
 $!
 $! P1 = "INSTALL": also protect [DATA] and print the post-installation tasks.
-$! P1 = "REMOVE":  delete credentials, cache and kept kits, stop the nightly job
-$!                 of this user, deassign VUPDATE$ROOT (PCSI runs it so at removal).
+$! P1 = "REMOVE":  delete credentials, cache and kept kits, remove every
+$!                 user's nightly job, deassign VUPDATE$ROOT (PCSI runs it so at removal).
 $!
 $ set noon
 $ mode = f$edit(p1, "UPCASE")
@@ -27,7 +27,9 @@ $ then
 $   if f$trnlnm("VUPDATE$ROOT", "LNM$SYSTEM_TABLE") .eqs. "" then -
         define/system/executive_mode/translation_attributes=concealed VUPDATE$ROOT 'dev''root'
 $   if f$search("VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY.COM") .nes. "" then -
-        @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY STOP
+        @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY STOP ALL
+$   if f$search("VUPDATE$ROOT:[DATA]VUPDATE_NIGHTLY_JOB.COM") .nes. "" then -
+        delete/nolog VUPDATE$ROOT:[DATA]VUPDATE_NIGHTLY_JOB.COM;*
 $   if f$search("VUPDATE$ROOT:[DATA]CREDENTIALS.DAT") .nes. "" then -
         delete/nolog VUPDATE$ROOT:[DATA]CREDENTIALS.DAT;*
 $   if f$search("VUPDATE$ROOT:[DATA]*.LIS") .nes. "" then delete/nolog VUPDATE$ROOT:[DATA]*.LIS;*
@@ -66,6 +68,14 @@ $ say "    Then, once on this node:  $ VUPDATE LOGIN"
 $ say "    Optionally, a nightly check (reports, never installs):"
 $ say "    $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START"
 $ say ""
+$ if f$search("VUPDATE$ROOT:[DATA]VUPDATE_NIGHTLY_JOB.COM") .eqs. "" .and. -
+     f$search("VUPDATE$ROOT:[DATA]VUPDATE_NIGHTLY.LOG") .nes. ""
+$ then
+$   say "    UPGRADING FROM 0.1.1 OR EARLIER: a nightly job queued by the old version"
+$   say "    cannot run any more. Run VUPDATE_NIGHTLY START again, as the user who"
+$   say "    queued it. Later upgrades keep the job."
+$   say ""
+$ endif
 $ say "    VUPDATE is for system managers: installing kits needs the privileges of"
 $ say "    PRODUCT INSTALL. VUPDATE HELP explains the commands."
 $ say ""

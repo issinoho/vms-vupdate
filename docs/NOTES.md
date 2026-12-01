@@ -155,10 +155,26 @@ name) where the portal and PCSI say V5.40-2 (COBOL's portal version is V3.5-02: 
 come from the name). In the saved catalogues no VMS<earlier>_ kit lists a later release correctly:
 L2A kits list L1 and L2, L1A kits only L1, VMS923X kits list V9.2-2 first.
 
-N28. **Upgrade in place keeps the sign-in and the nightly job.** 0.1.0 -> 0.1.1 by PRODUCT INSTALL
+N28. **Upgrade in place keeps the sign-in and the nightly job** (wrong about the job: it stays
+queued but cannot run, N29). 0.1.0 -> 0.1.1 by PRODUCT INSTALL
 /VERSION=T0.1-1 /OPTIONS=NOCONFIRM on both nodes (2026-11-24; x86 interactive, AXPBOX in batch; no
 patch recovery data on either): PCSI removed T0.1-0 and installed T0.1-1 but did not run the old
 kit's remove action (VUPDATE$STARTUP REMOVE), so CREDENTIALS.DAT, [DATA] logs and the queued
 VUPDATE_NIGHTLY job stayed; the postinstall step ran and redefined VUPDATE$ROOT. Afterwards the
 installed VUPDATE VERSION said 0.1.1 and CHECK signed in with the saved credential (x86 fetched a
 fresh catalogue). The credential file was backed up first in case; not needed.
+
+N29. **A queued job holds its procedure by file ID, so an upgrade ends it.** Outside test of 0.1.1
+(same tester, released x86 kit, 25-29 Nov 2026; the same three nodes and a fourth on V9.2-3). After
+0.1.0 -> 0.1.1 in place on E9.2-4/KVM, the job named VUPDATE_NIGHTLY.COM;1 by file ID (26335,3,0)
+where PCSI had written a new ;1, (28211,105,0). At 02:00: `Error opening primary input file
+SYS$INPUT`, `File not found`; nothing requeued it, no operator message. Ours the same, seen
+2026-12-01: x86 and AXPBOX both have that log of 25-NOV 02:00 and no job. START again restores it.
+The test also found: a failed night's reason is lost (only the first message line kept, in a file the
+next run purges); PRODUCT REMOVE left other users' nightly jobs (from the code). With a newer SSL3
+kit in the source directory PCSI installs it, system-wide and unasked, instead of refusing ours.
+Passed: the E9.2-4 download, the SSL3 refusal on V3.0-21, a plain .PCSI kit (fixed 8192),
+VMS922X_UPDATE not offered, PERL540 as V5.40-2, the D25 guard in batch both ways, four patches in one
+run with the reboot list right, PRODUCT REMOVE leaving nothing. VMS923X_TIMEZONE V1.0 needs a reboot
+though the portal says it doesn't. `F$MESSAGE($STATUS)` after VUPDATE gives NOMSG (not looked into).
+PRODUCT REMOVE VUPDATE, where patch recovery data exists, gets PCSI's own recovery-data question.

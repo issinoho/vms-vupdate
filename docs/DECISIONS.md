@@ -152,3 +152,15 @@ Verified on the x86 node (E9.2-4, 2026-11-24): UPGRADE X86ASM /DOWNLOAD_ONLY (mi
 downloaded, MD5 matched and unpacked (fixed 512 .PCSI$COMPRESSED); the same run with the node's
 version sent gave "HTTP 409: OS version conflict". (b) and (e) by unit tests and vucheck on the saved
 catalogues (plans unchanged); (a) and (d) not yet run (no new kit built; no plain .PCSI kit offered).
+
+D27 (user, 2026-12-01, after N29). **The nightly job runs a job file no upgrade replaces.** START writes
+[DATA]VUPDATE_NIGHTLY_JOB.COM once (never rewritten, not in the kit) and submits that; it calls
+VUPDATE_NIGHTLY RUN by name. Rejected: requeueing from the postinstall, as the job must run as its
+submitter (SUBMIT/USER, CMKRNL). A job from 0.1.1 or earlier still cannot be saved: the post-install
+text says to START again. A failed check's messages all go to the batch log and NIGHTLY_FAILURE.LIS,
+kept until the next failure, which the operator message names and the mail sends (it sent the last
+good report). PRODUCT REMOVE runs STOP ALL, every user's job. Verified 2026-12-01 on x86 and AXPBOX
+with a copy under another job name and a stand-in for VUPDATE CHECK: with the procedure replaced by a
+new ;1 while queued, the job ran and requeued itself, and an old-style job beside it failed with File
+not found; both message lines kept through later good runs; STOP ALL removed the job. Not yet run: an
+install of the kit, STOP ALL against another user's job, the mail.

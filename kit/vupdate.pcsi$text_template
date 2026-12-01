@@ -15,7 +15,8 @@
     $ @VUPDATE$ROOT:[COM]VUPDATE$SETUP.COM
     Then once per node: VUPDATE LOGIN. Optionally the nightly check:
     $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START
+    Upgrading from 0.1.1 or earlier with the nightly check on: run START again,
+    as the user who queued it (the old job can no longer run).
 
 PRODUCT REMOVE VUPDATE deletes the saved portal credentials, the cache and any
-kept kits, stops the nightly check of the user removing it, and deassigns
-VUPDATE$ROOT.
+kept kits, removes every user's queued nightly check, and deassigns VUPDATE$ROOT.
