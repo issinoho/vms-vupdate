@@ -73,6 +73,8 @@ $! message when the check failed.
 $ open/write f 'data'NIGHTLY_NEW.LIS
 $ nupd = 0
 $ nsec = 0
+$ nlic = 0
+$ inlic = 0
 $ if f$search("''data'NIGHTLY.LIS") .eqs. "" .or. bad then goto failed
 $ open/read r 'data'NIGHTLY.LIS
 $ rloop:
@@ -83,7 +85,10 @@ $ if f$locate("/ALL also lists", line) .lt. f$length(line) then goto rloop
 $! Excluded findings come last and don't count as changes (D29).
 $ if f$locate("Excluded on this node", line) .eq. 0 then goto rdone
 $ write f line
-$ if f$extract(0, 2, line) .eqs. "  " then nupd = nupd + 1
+$! The licence sections (D31) come after the kits: their lines are counted apart.
+$ if f$locate("Licence", line) .eq. 0 then inlic = 1
+$ if f$extract(0, 2, line) .eqs. "  " .and. inlic then nlic = nlic + 1
+$ if f$extract(0, 2, line) .eqs. "  " .and. .not. inlic then nupd = nupd + 1
 $ if f$locate("security", line) .lt. f$length(line) then nsec = nsec + 1
 $ goto rloop
 $ rdone:
@@ -138,6 +143,7 @@ $ else
 $   if nupd .eq. 0 then text = "VUPDATE on ''node': everything is up to date"
 $   if nupd .gt. 0 then text = "VUPDATE on ''node': ''nupd' update(s) or patch(es) available" + -
         ", ''nsec' flagged security; VUPDATE CHECK for details"
+$   if nlic .gt. 0 then text = text + "; ''nlic' licence finding(s)"
 $ endif
 $ write sys$output text
 $ if new .eqs. old

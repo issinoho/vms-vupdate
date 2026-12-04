@@ -42,6 +42,9 @@ not supported by VSI; the portal's interface is undocumented and may change.
 - `UPGRADE/DRY_RUN` prints the `PRODUCT INSTALL` commands without running them; `VUPDATE EXCLUDE`
   keeps products (or, with `/HOLD`, their updates) away from routine runs; installs and exclusion
   changes are appended to a change log, `VUPDATE$ROOT:[DATA]VUPDATE.LOG`.
+- Licences, read-only: `CHECK` lists registered licences ending within 30 days and portal licence
+  bundles that would extend or add licences; `UPGRADE <bundle>/DOWNLOAD_ONLY` fetches one for
+  [VLMF](https://github.com/issinoho/vms-vlmf) to register. LMF and PAK parsing is VLMF's code.
 - A failed kit is kept and retried once at the end; reboot kits are installed together and listed
   for one reboot. OpenVMS upgrades are reported, never installed.
 
@@ -64,5 +67,6 @@ banner is illustrative: its node, catalogue size and versions are made up.
 
 ## Licence
 
-MIT (see LICENSE). Includes cJSON 1.7.18 (MIT) in src/third/cjson, and statically libcurl (curl
+MIT (see LICENSE). Includes cJSON 1.7.18 (MIT) in src/third/cjson, vms-vlmf's licence code (MIT) in
+src/third/vlmf, and statically libcurl (curl
 licence), zlib and zstd (BSD). The kit's CA bundle is the curl project's Mozilla CA bundle (MPL 2.0).

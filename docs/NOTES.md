@@ -216,3 +216,17 @@ issuer VSI, termination 30-APR-2027, checksum present, no hardware ID, options X
 (c) vl_parse_list and vl_parse_show read AXPBOX's `LICENSE LIST/FULL/SELECTION_WEIGHT` and `SHOW
 LICENSE` (Linux harness on the saved text): both records, every field, loaded marks; only
 vl_lic.avail (32 bytes) cuts "H (Alpha & IA64 Layered Products)" short, cosmetic.
+
+N32. **Phase 6 on both nodes** (2026-12-04, dev tree). Unit tests: Linux 280, x86 and AXPBOX 277
+(vms-vlmf's code builds warning-free under VSI C 7.4 on Alpha too). CHECK ran LICENSE LIST/FULL and
+read all four x86 bundles and both Alpha ones (detail, download, MD5, unzip in [CACHE], vl_pak_import,
+files deleted): only BUNDLE_<n>.SUM files remain, product, producer and end date per line. First run
+listed AMBASSADOR_26_X86 as "adds 6, until 30-APR-2026": a bundle that had ended; ended bundle
+licences now count for nothing (unit test). After that both nodes report no licence lines, rightly:
+every registered licence has no end date (x86 per product; Alpha ALPHA-LP and ALPHA-SYSTEM), and the
+bundles' licences either ended or match registered ones. CHECK/SECURITY leaves the licence sections
+out; EXCLUDE AMBASSADOR_26_X86 dropped it. UPGRADE AMBASSADOR_27_X86 without /DOWNLOAD_ONLY refused;
+with it, downloaded (MD5 matched) and unpacked the .txt and .csv with the VLMF advice, no PCSI kit
+asked for; the files were deleted after the test. Not run on the nodes (no such data): a licence
+ending within 30 days and a bundle that extends one (unit tests cover both); the nightly job's
+separate licence count.

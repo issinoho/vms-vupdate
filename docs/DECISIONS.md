@@ -197,3 +197,20 @@ D30 (2026-12-04, phase 5). **Change log.** Each PRODUCT INSTALL (command, status
 INCLUDE is appended to VUPDATE$ROOT:[DATA]VUPDATE.LOG (VUPDATE$LOG overrides) with the time, node and
 user, as vms-vlmf's D5. A dry run and CHECK change nothing and log nothing. Failing to write the log
 warns and goes on: the install itself has its PCSI history.
+
+D31 (user, 2026-12-04, phase 6, after N31). **Licences: report, never change; no coverage check.**
+No VSI PAK seen limits versions and the portal doesn't say which PAK a kit needs (N31), so there is no
+check before installing. Instead, read-only: (1) CHECK and the nightly job list registered licences
+(`LICENSE LIST/FULL`, active ones) ending within 30 days; (2) for each licence bundle (type D) in the
+catalogue for this node, VUPDATE downloads it (a few KB), unpacks it in [CACHE], reads its PAKs and
+deletes the files, keeping only a summary (product, producer, termination; never authorization or
+checksum) in [CACHE]BUNDLE_<n>.SUM for 7 days, and lists the bundle when it would extend a registered
+licence or add one. A licence database VUPDATE can't read (LICENSE LIST fails: privileges) leaves the
+licence sections out with a note; it is not an error. Licence lines don't change CHECK's exit status
+(that counts kits) but are findings for the nightly job. (3) `UPGRADE <bundle> /DOWNLOAD_ONLY` downloads
+and unpacks a bundle into [KITS], with no PRODUCT INSTALL, and says to register its PAKs with vms-vlmf
+(GOLD A reads the LICENSE REGISTER procedure as it is) or LICENSE REGISTER; without /DOWNLOAD_ONLY a
+bundle is refused. LMF parsing and PAK reading are vms-vlmf's vl_lic.c, vl_util.c and vl_types.h,
+copied unmodified into src/third/vlmf (from vms-vlmf 8f8f212), as cJSON (D12); a shared family library
+waits for a third user. Rejected: a pre-install check (needs a hand-kept kit-to-PAK table, and nothing
+to compare against).

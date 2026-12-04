@@ -70,6 +70,15 @@ refuses one that is named. The list is VUPDATE$ROOT:[DATA]EXCLUSIONS.DAT.
 Each PRODUCT INSTALL and its outcome, and each EXCLUDE and INCLUDE, is
 appended to VUPDATE$ROOT:[DATA]VUPDATE.LOG with the time and user.
 
+Licences
+--------
+VUPDATE never registers or changes a licence. CHECK lists registered licences
+that end within 30 days, and licence bundles on the portal (such as
+AMBASSADOR_27_X86) that would extend or add licences; to compare, it downloads
+each bundle, reads it and deletes it, keeping only product names and end dates
+in [CACHE]. UPGRADE bundle/DOWNLOAD_ONLY fetches and unpacks a bundle; register
+its PAKs with VLMF (github.com/issinoho/vms-vlmf, GOLD A) or LICENSE REGISTER.
+
 Nightly check
 -------------
     $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START [hh:mm]   ! default 02:00

@@ -92,7 +92,8 @@ Like SSHLOGS in vms-dcl-tools.
      belongs in src/core (the plan takes the list as strings).
    - **Command log**: as in vms-vlmf (its D5), each `PRODUCT INSTALL` and its outcome is appended
      to a log file, so a run can be reviewed afterwards.
-6. **Probes done 2026-12-04 (N31); design to be settled with the user.** The findings change the
+6. **Built 2026-12-04, not released (D31, N32).** Probes done (N31); design settled in D31: no
+   pre-install check; expiry and bundle reports and the VLMF hand-off as below. Earlier notes: The findings change the
    plan: no VSI PAK seen limits versions, and nothing maps a kit to its PAK name, so the pre-install
    coverage check has little to act on and would need a hand-kept alias table; expiry and newer
    bundles need neither. As first planned: licence checks, all read-only, using vms-vlmf's LMF parsing

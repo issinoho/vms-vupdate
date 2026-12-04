@@ -61,6 +61,15 @@
  Products excluded or held with VUPDATE EXCLUDE are listed last, under
  their own heading, and are not counted.
 
+ Licences: CHECK also lists registered licences (LICENSE LIST) that end
+ within 30 days, and licence bundles on the portal that would extend a
+ registered licence or add one. To compare, VUPDATE downloads each bundle
+ (a few KB), reads it and deletes it, keeping only product names and end
+ dates in VUPDATE$ROOT:[CACHE] for a week. These lines don't change the
+ exit status. VUPDATE never registers or changes a licence: see UPGRADE
+ for fetching a bundle. Without read access to the licence database the
+ licence lines are left out, with a note.
+
  Exit status: success (VUPDATE-S-CURRENT) when there is nothing to do,
  informational (VUPDATE-I-UPDATES) when there is, so a batch job can test
  $STATUS.
@@ -133,6 +142,11 @@
 
  /DRY_RUN shows what a run would do, with the PRODUCT INSTALL commands, and
  installs nothing.
+
+ A licence bundle (such as AMBASSADOR_27_X86) can be named with
+ /DOWNLOAD_ONLY: it is downloaded and unpacked into the work directory and
+ nothing is installed. Register its PAKs with VLMF (GOLD A reads the
+ LICENSE REGISTER procedure in it) or with LICENSE REGISTER.
 
  Installing needs the privileges PRODUCT INSTALL needs.
 

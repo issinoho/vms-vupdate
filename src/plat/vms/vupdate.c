@@ -13,6 +13,8 @@
 #include "vu_excl.h"
 #include "vu_http.h"
 #include "vu_kit.h"
+#include "vu_lic.h"
+#include "vl_util.h"
 #include "vu_pcsi.h"
 #include "vu_plan.h"
 #include "vu_portal.h"
@@ -82,6 +84,7 @@ FILE *fdopen(int fd, const char *mode);
 
 #define CAT_MAX_AGE 3600
 #define DETAIL_MAX_AGE 86400
+#define BUNDLE_MAX_AGE (7L * 86400) /* licence bundle summaries (D31) */
 
 /* ---------- small helpers ---------- */
 
@@ -725,6 +728,8 @@ static void ctx_options(ctx_t *c)
 
 /* ---------- CHECK ---------- */
 
+static void licence_report(ctx_t *c, FILE *out);
+
 static unsigned int do_check(void)
 {
     ctx_t c;
@@ -773,6 +778,9 @@ static unsigned int do_check(void)
             fprintf(out, "%s\n", line);
         }
     }
+    /* Licences (D31): read-only, not in the exit status. */
+    if (!only_sec)
+        licence_report(&c, out);
     /* Excluded findings last, under their own heading: the nightly job reads no
      * further (D29). */
     {
@@ -1241,6 +1249,10 @@ static unsigned int fetch_job(ctx_t *c, job_t *j, const char *work)
             return msg(VU__KIT, 2, f->save_as, err);
         while (remove(path) == 0)
             ;
+        if (j->e->type == VU_T_LICENCE) {
+            printf("  unpacked %d file%s into %s\n", n, n == 1 ? "" : "s", j->dir);
+            continue; /* PAKs, no PCSI kit (D31) */
+        }
         if (u.nkits == 0)
             return msg(VU__KIT, 2, f->save_as, "holds no PCSI kit");
         if (u.nkits > 8)
@@ -1283,6 +1295,11 @@ static unsigned int fetch_job(ctx_t *c, job_t *j, const char *work)
             }
             strcpy(j->kitfile, u.kitfile[pick]);
         }
+    }
+    if (j->e->type == VU_T_LICENCE) {
+        printf("  a licence bundle: nothing for PRODUCT INSTALL. Register its PAKs with VLMF\n"
+               "  (GOLD A reads the LICENSE REGISTER procedure, the .TXT file) or LICENSE REGISTER.\n");
+        return 0;
     }
     if (!j->kitfile[0])
         return msg(VU__KIT, 2, j->e->kitname, "no PCSI kit among its files");
@@ -1387,6 +1404,10 @@ static unsigned int dry_run(ctx_t *c, const size_t *order, const char *work, int
                 printf("  (not downloaded, so no command)\n");
                 continue;
             }
+            if (j->e->type == VU_T_LICENCE) {
+                n++;
+                continue; /* fetch_job said what to do with it */
+            }
             for (x = 0; x <= j->nfirst; x++) {
                 const char *kf = x < j->nfirst ? j->first[x] : j->kitfile;
                 if (!vu_kitfile_parse(kf, producer, sizeof producer, base, sizeof base, product,
@@ -1488,6 +1509,21 @@ static unsigned int do_upgrade(void)
                 msg(VU__NOTFOUND, 2, names[m], "is up to date");
                 found = 1;
             }
+        /* A licence bundle (D31): downloaded and unpacked only. */
+        for (k = 0; k < c.cat.n && !found; k++) {
+            const vu_entry *e = &c.cat.e[k];
+            if (e->type != VU_T_LICENCE || !name_matches(e->product, names[m])
+                || !vu_entry_applies(e, c.os, c.archbit))
+                continue;
+            found = 1;
+            if (vu_excl_blocks(&c.excl, e))
+                st = msg(VU__EXCLUDED, 1, e->product, 0);
+            else if (!download_only)
+                st = msg(VU__KIT, 2, e->product, "is a licence bundle: give /DOWNLOAD_ONLY, then "
+                                                 "register its PAKs with VLMF or LICENSE REGISTER");
+            else
+                st = add_job(&c, e, 0);
+        }
         if (!found)
             msg(VU__NOTFOUND, 2, names[m], "no update or patch for this node in the catalogue");
     }
@@ -1791,6 +1827,165 @@ out:
     jobs = NULL;
     ctx_close(&c);
     return st;
+}
+
+/* ---------- licences (D31): reported, never changed ---------- */
+
+#define MAX_BUNDLE_PAKS 128
+
+typedef struct {
+    const char *prefix;
+    int n;
+    char paths[8][128];
+} bundle_unzip;
+
+/* Bundle members go to numbered scratch files in [CACHE], deleted once read. */
+static FILE *open_bundle_member(const char *name, void *user)
+{
+    bundle_unzip *u = (bundle_unzip *)user;
+    (void)name;
+    if (u->n >= 8)
+        return NULL; /* more members than a bundle has: stop */
+    snprintf(u->paths[u->n], sizeof u->paths[0], "%s%d.TMP", u->prefix, u->n);
+    return fopen(u->paths[u->n++], "wb");
+}
+
+/* Summary of licence bundle e: from [CACHE] (7 days), else downloaded, unpacked,
+ * read and deleted, keeping only products and end dates. A bundle that can't be
+ * had is remembered as a comment, so the failure is reported once a week, not
+ * every run. Returns malloc'd text, or NULL. */
+static char *bundle_summary(ctx_t *c, const vu_entry *e)
+{
+    static vl_pak paks[MAX_BUNDLE_PAKS];
+    static vu_detail d;
+    char spath[96], zpath[96], prefix[96], err[256], why[300];
+    char *sum, *text;
+    long age;
+    int f, k, np = 0;
+    size_t need;
+    bundle_unzip u;
+
+    snprintf(spath, sizeof spath, "VUPDATE$ROOT:[CACHE]BUNDLE_%ld.SUM", e->package_number);
+    age = age_of(spath);
+    if (!c->refresh && age >= 0 && age < BUNDLE_MAX_AGE && (sum = slurp(spath, 1L << 20)) != NULL)
+        return sum;
+    if (get_detail(c, e->package_number, &d) != 0) {
+        snprintf(why, sizeof why, "! %s: no package detail\n", e->kitname);
+        goto failed;
+    }
+    for (f = 0; f < d.nfiles; f++) {
+        size_t l = strlen(d.files[f].save_as);
+        if (l > 4 && same_name(d.files[f].save_as + l - 4, ".ZIP"))
+            break;
+    }
+    if (f == d.nfiles) {
+        snprintf(why, sizeof why, "! %s: no ZIP among its files\n", e->kitname);
+        msg(VU__KIT, 2, e->kitname, "a licence bundle without a ZIP file: not read");
+        goto failed;
+    }
+    snprintf(zpath, sizeof zpath, "VUPDATE$ROOT:[CACHE]BUNDLE_%ld.ZIP", e->package_number);
+    if (download_file(c, &d.files[f], vu_entry_os_for(d.entry.nminos ? &d.entry : e, c->os),
+                      zpath, 1) != 0) {
+        snprintf(why, sizeof why, "! %s: download failed\n", e->kitname);
+        goto failed;
+    }
+    memset(&u, 0, sizeof u);
+    snprintf(prefix, sizeof prefix, "VUPDATE$ROOT:[CACHE]BUNDLE_%ld_", e->package_number);
+    u.prefix = prefix;
+    k = vu_unzip(zpath, open_bundle_member, &u, err, sizeof err);
+    while (remove(zpath) == 0)
+        ;
+    for (f = 0; f < u.n; f++) {
+        if (k >= 0 && (text = slurp(u.paths[f], 4L << 20)) != NULL) {
+            np += vl_pak_import(text, paks + np, MAX_BUNDLE_PAKS - np);
+            vu_wipe(text, strlen(text));
+            free(text);
+        }
+        while (remove(u.paths[f]) == 0)
+            ;
+    }
+    if (k < 0) {
+        snprintf(why, sizeof why, "! %s: %s\n", e->kitname, err);
+        msg(VU__KIT, 2, e->kitname, err);
+        goto failed;
+    }
+    need = vu_bundle_summary(paks, np, NULL, 0);
+    sum = (char *)malloc(need + 1);
+    if (sum)
+        vu_bundle_summary(paks, np, sum, need + 1);
+    vu_wipe(paks, sizeof paks);
+    if (sum && write_file(spath, sum) == 0)
+        purge(spath);
+    return sum;
+failed:
+    if (write_file(spath, why) == 0)
+        purge(spath);
+    return NULL;
+}
+
+/* CHECK's licence sections: registered licences ending within 30 days, and
+ * bundles that would extend or add licences. LICENSE LIST needs read access to
+ * the licence database; without it the sections are left out with a note. */
+static void licence_report(ctx_t *c, FILE *out)
+{
+    static vu_bpak b[MAX_BUNDLE_PAKS];
+    vl_db db;
+    char *text, date[16];
+    unsigned int status = 0;
+    int idx[64], n, i, head = 0;
+    size_t k;
+    long today;
+    time_t now = time(NULL);
+    struct tm *tm = localtime(&now);
+
+    today = vl_days(tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday);
+    vl_db_init(&db);
+    text = capture("LICENSE LIST/FULL", &status);
+    if (!text || !(status & 1) || vl_parse_list(text, &db) < 0 || !db.file[0]) {
+        fprintf(out, "\n(Licences not checked: LICENSE LIST/FULL failed, %%X%08X; it needs read\n"
+                     "access to the licence database, LMF$LICENSE.)\n", status);
+        free(text);
+        vl_db_free(&db);
+        return;
+    }
+    free(text);
+    n = vu_lic_ending(&db, today, VU_LIC_SOON, idx, 64);
+    if (n)
+        fprintf(out, "\nLicences ending within %d days\n", VU_LIC_SOON);
+    for (i = 0; i < n; i++) {
+        const vl_lic *l = &db.l[idx[i]];
+        long t = vl_lic_term_days(l);
+        vu_lic_date(t, date, sizeof date);
+        fprintf(out, "  %-20s %-18s %s %s\n", l->product, l->producer, t < today ? "ended" : "ends",
+                date);
+    }
+    for (k = 0; k < c->cat.n; k++) {
+        const vu_entry *e = &c->cat.e[k];
+        char *sum;
+        int nb, ext, add;
+        long latest;
+        if (e->type != VU_T_LICENCE || !vu_entry_applies(e, c->os, c->archbit)
+            || vu_excl_blocks(&c->excl, e))
+            continue;
+        if (!(sum = bundle_summary(c, e)))
+            continue;
+        nb = vu_bundle_parse(sum, b, MAX_BUNDLE_PAKS);
+        free(sum);
+        if (nb <= 0)
+            continue;
+        vu_bundle_compare(b, nb, &db, today, &ext, &add, &latest);
+        if (!ext && !add)
+            continue;
+        if (!head)
+            fprintf(out, "\nLicence bundles that would extend or add licences "
+                         "(UPGRADE name/DOWNLOAD_ONLY, then VLMF)\n");
+        head = 1;
+        if (latest >= 0)
+            vu_lic_date(latest, date, sizeof date);
+        fprintf(out, "  %-20s %-18s -> extends %d, adds %d%s%s\n", e->product, e->ver, ext, add,
+                latest >= 0 ? ", until " : "", latest >= 0 ? date : "");
+    }
+    vl_db_free(&db);
 }
 
 /* ---------- EXCLUDE and INCLUDE (D29) ---------- */
