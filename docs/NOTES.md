@@ -198,3 +198,21 @@ the Excluded heading, a prerequisite blocked by an exclusion (no such case in ei
 AXPBOX in batch): VUPDATE VERSION 0.2.0, the sign-in kept, CHECK, EXCLUDE (empty list) and
 UPGRADE/ALL/DRY_RUN working from the installed kit; each node's VUPDATE_NIGHTLY job stayed queued
 on [DATA]VUPDATE_NIGHTLY_JOB.COM, the first upgrade from 0.1.2 (D27). Its next 02:00 run not yet seen.
+
+N31. **Phase 6 probes: licences** (2026-12-04, read-only; PAK text never printed or copied off
+the nodes). (a) Version coverage: every PAK seen has Version 0.0 (or none) and Release Date
+(none), so none limits product versions: all of x86's (per product: BASIC, C, COBOL, FORTRAN,
+OPENVMS-X86-BOE and -HAOE, VMSCLUSTER ...), AXPBOX's two (ALPHA-LP and ALPHA-SYSTEM, group
+licences for all layered products and the OS), and all 49 in the AMBASSADOR_27_X86 bundle. LMF's
+comparison could not be tried: that needs a PAK with a version, and a PAK can't be made without its
+checksum. $GRANT_LICENSE (LMFDEF items LMF$_PROD_VERSION, LMF$_PROD_DATE) is the service a product
+calls; no $LOOKUP_LICENSE in SYS$STARLET_C on x86. The portal gives no link from a kit's product to
+its PAK name: kit CXX, PAK CXX-V; on Alpha every layered product is ALPHA-LP; open-source kits need
+none. (b) A licence bundle (`bundle_probe`, package 1697, signed in with the stored credentials) is a
+5 KB ZIP named for its expiry (..._20270430.zip, MD5 as the portal's) holding a DCL procedure (.txt,
+942 lines, 49 `$ LICENSE REGISTER` commands with continuation lines) and a CSV of the same 49 PAKs.
+vms-vlmf's vl_pak_import reads all 49 from the .txt (none from the CSV): products, producer and
+issuer VSI, termination 30-APR-2027, checksum present, no hardware ID, options X86_64 (PCL for some).
+(c) vl_parse_list and vl_parse_show read AXPBOX's `LICENSE LIST/FULL/SELECTION_WEIGHT` and `SHOW
+LICENSE` (Linux harness on the saved text): both records, every field, loaded marks; only
+vl_lic.avail (32 bytes) cuts "H (Alpha & IA64 Layered Products)" short, cosmetic.

@@ -92,7 +92,10 @@ Like SSHLOGS in vms-dcl-tools.
      belongs in src/core (the plan takes the list as strings).
    - **Command log**: as in vms-vlmf (its D5), each `PRODUCT INSTALL` and its outcome is appended
      to a log file, so a run can be reviewed afterwards.
-6. **Planned** (2026-12-04): licence checks, all read-only, using vms-vlmf's LMF parsing
+6. **Probes done 2026-12-04 (N31); design to be settled with the user.** The findings change the
+   plan: no VSI PAK seen limits versions, and nothing maps a kit to its PAK name, so the pre-install
+   coverage check has little to act on and would need a hand-kept alias table; expiry and newer
+   bundles need neither. As first planned: licence checks, all read-only, using vms-vlmf's LMF parsing
    (`src/core/vl_lic.c`: `vl_parse_list`, `vl_parse_show`, `vl_lic_term_days`, `vl_pak_import`).
    VUPDATE never registers, modifies or loads a licence: changes stay in VLMF.
    - Probes first: (a) how LMF compares a PAK's Version and Release date with a product's version
