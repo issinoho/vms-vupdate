@@ -71,6 +71,23 @@ Like SSHLOGS in vms-dcl-tools.
 4. Nightly batch, x86 + Alpha kits, release per the vms-* family process. **In progress 2026-11-21**:
    nightly verified in the dev tree on AXPBOX (D24, N25); kits built on both (D23). Waiting: kit
    install test (system-wide, user's go-ahead), GitHub repo and release, family site.
+5. **Planned** (from forum feedback on 0.1.2, 2026-12-04): for production systems, show what a
+   run would do without doing it, and keep routine runs away from chosen products.
+   - **Dry run**: `UPGRADE ... /DRY_RUN` (name to settle) resolves the selection and prerequisites as
+     usual, then prints the ordered kit list and the exact `PRODUCT INSTALL` command for each kit
+     (qualifiers included, /SOURCE as it would be) and installs nothing. It also shows the decisions a real run
+     would make: kits dropped by /NOREBOOT, the recovery-data question (D25), and archives holding
+     several kits (D21). Open: whether it downloads. The command for an archive's kits, and a
+     kit's /BASE_SYSTEM, are only known after unpacking. Either print placeholders without
+     downloading, or download and unpack (as /DOWNLOAD_ONLY does) to print them exactly.
+   - **Exclusion list**: a per-node list, kept in `VUPDATE$ROOT:[DATA]` (format and name to settle), of
+     products never offered, or held at a version: newer kits of a held product are left out, but
+     patches for its current version are still offered. CHECK lists excluded findings in a
+     separate section so they stay visible; the nightly checksum (D24) ignores them. UPGRADE skips
+     them under /ALL, /PATCHES, /UPDATES and /SECURITY, refuses them when named unless a qualifier
+     overrides that, and warns when a needed prerequisite is excluded instead of installing it. A
+     VUPDATE command to add and remove entries, or an edited text file: to decide. The matching
+     belongs in src/core (the plan takes the list as strings).
 Not planned: IA64.
 
 ## Open questions / risks
