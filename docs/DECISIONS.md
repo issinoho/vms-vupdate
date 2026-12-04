@@ -211,6 +211,6 @@ licence sections out with a note; it is not an error. Licence lines don't change
 and unpacks a bundle into [KITS], with no PRODUCT INSTALL, and says to register its PAKs with vms-vlmf
 (GOLD A reads the LICENSE REGISTER procedure as it is) or LICENSE REGISTER; without /DOWNLOAD_ONLY a
 bundle is refused. LMF parsing and PAK reading are vms-vlmf's vl_lic.c, vl_util.c and vl_types.h,
-copied unmodified into src/third/vlmf (from vms-vlmf 8f8f212), as cJSON (D12); a shared family library
+copied unmodified into src/third/vlmf (from vms-vlmf 8f8f212, then 62c097b), as cJSON (D12); a shared family library
 waits for a third user. Rejected: a pre-install check (needs a hand-kept kit-to-PAK table, and nothing
 to compare against).

@@ -17,7 +17,7 @@ typedef struct {
     char units[16], mod_units[16];      /* mod_units: "Modified Units", "" if none */
     char version[16], release[24];
     char term[24], mod_term[24];        /* PAK and "Modified Termination Date" */
-    char avail[32], activ[32];
+    char avail[64], activ[64];        /* with LMF's text: "H (Alpha & IA64 Layered Products)" */
     char options[160], hwid[VL_F], token[VL_F];
     char weight[40];                    /* "50 (Modified Weight)", "" if not shown */
     char revision[8], status[16], command[16], comment[80];
