@@ -230,3 +230,7 @@ with it, downloaded (MD5 matched) and unpacked the .txt and .csv with the VLMF a
 asked for; the files were deleted after the test. Not run on the nodes (no such data): a licence
 ending within 30 days and a bundle that extends one (unit tests cover both); the nightly job's
 separate licence count.
+0.3.0 kits (2026-12-04, with vms-vlmf 62c097b's wider Availability field) installed over 0.2.0 on
+both nodes, no recovery data (x86 interactive, AXPBOX batch): VERSION 0.3.0, CHECK with the licence
+sections read from the installed kit (no "not checked" note, nothing to report), EXCLUDE and
+UPGRADE/ALL/DRY_RUN; each nightly job still queued on its job file.
