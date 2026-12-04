@@ -63,14 +63,14 @@ define syntax VU_UPGRADE
     qualifier DRY_RUN
     qualifier WORK, value(required, type=$FILE)
     qualifier REFRESH
-    disallow not (PRODUCT or ALL or SECURITY or PATCHES or UPDATES)
     disallow PRODUCT and ALL
+! No selection at all is refused by VUPDATE itself, with a message that says
+! what to give (DCL's own is "CONFLICT ... \NOP2\").
 
 define syntax VU_EXCLUDE
     parameter P1, label=ACTION, value(required, type=ACTIONS)
     parameter P2, label=PRODUCT, value(list)
     qualifier HOLD
-    disallow HOLD and not PRODUCT
 
 define syntax VU_INCLUDE
     parameter P1, label=ACTION, value(required, type=ACTIONS)

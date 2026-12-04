@@ -25,6 +25,12 @@ Setting it up
 VUPDATE is for system managers: installing needs the privileges of PRODUCT
 INSTALL, and the saved credentials belong to the account that ran LOGIN.
 
+After upgrading VUPDATE, run VUPDATE$SETUP.COM again in any session that was
+already logged in (or log in again). The command definition is set per process
+at login, so until then DCL refuses the new qualifiers and actions
+(%DCL-W-IVQUAL, unrecognized qualifier), even though VUPDATE VERSION shows the
+new version.
+
 What UPGRADE does
 -----------------
 For each kit chosen it adds the kits it needs first that are not installed:

@@ -1456,6 +1456,11 @@ static unsigned int do_upgrade(void)
 
     while (nnames < 16 && value("PRODUCT", names[nnames], sizeof names[nnames]))
         nnames++;
+    /* A bare UPGRADE never means "everything" (the CLD used to refuse it with
+     * DCL's unhelpful CONFLICT \NOP2\). */
+    if (!nnames && !all && !only_sec && !patches && !updates)
+        return msg(VU__FAILED, 1, "say what to upgrade: a product name, or /ALL, /PATCHES, "
+                                  "/UPDATES or /SECURITY", 0);
     if (!value("WORK", work, sizeof work))
         strcpy(work, "VUPDATE$ROOT:[KITS]");
     ctx_options(&c);
@@ -2019,6 +2024,8 @@ static unsigned int do_exclude(int include)
 
     while (n < 16 && value("PRODUCT", names[n], sizeof names[n]))
         n++;
+    if (hold && n == 0)
+        return msg(VU__FAILED, 1, "EXCLUDE/HOLD needs the products to hold", 0);
     for (m = 0; m < n; m++)
         if (!vu_excl_name_ok(names[m]))
             return msg(VU__KIT, 2, names[m], "is not a product name");

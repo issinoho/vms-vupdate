@@ -234,3 +234,12 @@ separate licence count.
 both nodes, no recovery data (x86 interactive, AXPBOX batch): VERSION 0.3.0, CHECK with the licence
 sections read from the installed kit (no "not checked" note, nothing to report), EXCLUDE and
 UPGRADE/ALL/DRY_RUN; each nightly job still queued on its job file.
+
+N33. **Stale command definition after an upgrade; clearer refusals** (2026-12-04). The user, in a
+session logged in before the 0.2.0 install, got `%DCL-W-IVQUAL ... \DRY_RUN\` from 0.3.0 although
+VERSION said 0.3.0: SET COMMAND is per process, so the session kept 0.1.2's CLD. The install tests
+missed it, each running VUPDATE$SETUP in a fresh process. Now said in the post-install text, the
+kit's text template, README.VMS and the help. A bare `UPGRADE` (or `UPGRADE/DRY_RUN`) gave DCL's
+`CONFLICT ... \NOP2\` from the CLD's disallow; the check moved into vupdate.c, as did EXCLUDE/HOLD
+without products. Dev tree, x86 and AXPBOX (batch): both now give %VUPDATE-E-FAILED with what to
+give; UPGRADE/PATCHES/DRY_RUN unchanged.

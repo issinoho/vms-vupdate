@@ -12,6 +12,10 @@
  and VERSION. A VSI
  portal account is needed (VUPDATE LOGIN once per node).
 
+ After VUPDATE itself is upgraded, run @VUPDATE$ROOT:[COM]VUPDATE$SETUP.COM
+ again in sessions already logged in (or log in again): the VUPDATE command
+ is defined per process, and until then DCL refuses new qualifiers.
+
  VUPDATE never installs an OpenVMS upgrade: it reports one. Kits must pass
  VSI's signature check (PCSI SIGNED_KIT) or PRODUCT INSTALL refuses them.
 

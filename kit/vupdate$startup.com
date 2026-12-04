@@ -76,6 +76,10 @@ $   say "    cannot run any more. Run VUPDATE_NIGHTLY START again, as the user w
 $   say "    queued it. Later upgrades keep the job."
 $   say ""
 $ endif
+$ say "    After an upgrade, sessions already logged in still have the old VUPDATE"
+$ say "    command: run @VUPDATE$ROOT:[COM]VUPDATE$SETUP.COM again in them (or log in"
+$ say "    again), or new qualifiers and actions are refused (%DCL-W-IVQUAL)."
+$ say ""
 $ say "    VUPDATE is for system managers: installing kits needs the privileges of"
 $ say "    PRODUCT INSTALL. VUPDATE HELP explains the commands."
 $ say ""
