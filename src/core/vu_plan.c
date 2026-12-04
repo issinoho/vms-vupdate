@@ -146,6 +146,7 @@ static int push(vu_plan *pl, vu_find_t k, const vu_product *p, const vu_entry *e
     pl->f[pl->n].kind = k;
     pl->f[pl->n].installed = p;
     pl->f[pl->n].entry = e;
+    pl->f[pl->n].excluded = 0;
     pl->n++;
     return 0;
 }

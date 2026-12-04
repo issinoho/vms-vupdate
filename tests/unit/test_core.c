@@ -3,6 +3,7 @@
  * tests/data/real/ (git-ignored: real portal replies) add checks when present. */
 #include "vu_auth.h"
 #include "vu_cat.h"
+#include "vu_excl.h"
 #include "vu_pcsi.h"
 #include "vu_plan.h"
 #include "vu_report.h"
@@ -607,6 +608,120 @@ static void test_report(void)
     CHECK(strcmp(vu_report_heading(VU_F_PATCH), "Patches") == 0);
 }
 
+/* Exclusions (D29) and the install command (D18, D28). */
+static void test_excl(void)
+{
+    vu_excl_list l = {0};
+    vu_inventory inv;
+    vu_catalog cat;
+    vu_plan pl;
+    const vu_finding *f;
+    char buf[1024], prod[32], base[16];
+    int bad = 0;
+    size_t n;
+    vu_entry e;
+    char *a, *b;
+
+    CHECK(vu_excl_name_ok("OPENSSH") && vu_excl_name_ok("VMS842L2A_SYS") && vu_excl_name_ok("A$B-1"));
+    CHECK(!vu_excl_name_ok("") && !vu_excl_name_ok("OPEN SSH") && !vu_excl_name_ok("X'Y")
+          && !vu_excl_name_ok("1234567890123456789012345678901234567890"));
+    CHECK(vu_name_matches("VMS842L2A_SYS", "sys") && vu_name_matches("OPENSSH", "OpenSSH"));
+    CHECK(!vu_name_matches("OPENSSH", "SSH") && !vu_name_matches("X86ASM", "ASM"));
+
+    CHECK(vu_excl_parse("! comment\n\nopenssh exclude 04-DEC-2026 system\r\nCURL HOLD\n"
+                        "SYS EXCLUDE 01-DEC-2026 IAIN", &l, &bad) == 0);
+    CHECK(l.n == 3 && strcmp(l.x[0].name, "OPENSSH") == 0 && l.x[0].how == VU_X_EXCLUDE);
+    CHECK(strcmp(l.x[0].when, "04-DEC-2026") == 0 && strcmp(l.x[0].who, "SYSTEM") == 0);
+    CHECK(l.x[1].how == VU_X_HOLD && l.x[1].when[0] == '\0');
+    CHECK(vu_excl_parse("OK EXCLUDE\nBAD PIN\n", &l, &bad) == -1 && bad == 2);
+    CHECK(vu_excl_parse("A EXCLUDE d u extra\n", &l, &bad) == -1 && bad == 1);
+    CHECK(vu_excl_parse("BAD'NAME EXCLUDE\n", &l, &bad) == -1 && bad == 1);
+    vu_excl_free(&l);
+
+    CHECK(vu_excl_set(&l, "openssh", VU_X_EXCLUDE, "04-DEC-2026", "system") == 1);
+    CHECK(vu_excl_set(&l, "OPENSSH", VU_X_EXCLUDE, "05-DEC-2026", "x") == 0);
+    CHECK(vu_excl_set(&l, "OPENSSH", VU_X_HOLD, "05-DEC-2026", "iain") == 2);
+    CHECK(strcmp(l.x[0].who, "IAIN") == 0 && l.x[0].how == VU_X_HOLD);
+    CHECK(vu_excl_set(&l, "a b", VU_X_HOLD, "", "") == -1);
+    CHECK(vu_excl_set(&l, "SYS", VU_X_EXCLUDE, "05-DEC-2026", "IAIN") == 1);
+    n = vu_excl_format(&l, buf, sizeof buf);
+    CHECK(n < sizeof buf && strstr(buf, "OPENSSH                  HOLD    05-DEC-2026 IAIN\n"));
+    CHECK(vu_excl_format(&l, buf, 10) == n); /* the length it needs */
+    {
+        vu_excl_list r = {0};
+        n = vu_excl_format(&l, buf, sizeof buf);
+        CHECK(vu_excl_parse(buf, &r, &bad) == 0 && r.n == 2 && r.x[1].how == VU_X_EXCLUDE);
+        vu_excl_free(&r);
+    }
+    CHECK(vu_excl_remove(&l, "sys") == 1 && vu_excl_remove(&l, "SYS") == 0 && l.n == 1);
+    vu_excl_free(&l);
+
+    /* On the Alpha plan: OPENSSH held, BACKUP excluded, SYS held (a patch family). */
+    a = need("tests/data/pss_axp.txt");
+    b = need("tests/data/cat_axp.json");
+    if (a && b) {
+        vu_pcsi_parse(a, &inv);
+        vu_catalog_parse(b, &cat, NULL, 0);
+        CHECK(vu_plan_build(&inv, &cat, "V8.4-2L2", VU_ARCH_AXP, 0, &pl) == 0);
+        vu_excl_set(&l, "OPENSSH", VU_X_HOLD, "", "");
+        vu_excl_set(&l, "BACKUP", VU_X_EXCLUDE, "", "");
+        vu_excl_set(&l, "SYS", VU_X_HOLD, "", "");
+        CHECK(vu_plan_exclude(&pl, &l) == 3);
+        f = find(&pl, VU_F_UPDATE, "OPENSSH");
+        CHECK(f && f->excluded == VU_X_HOLD);
+        f = find(&pl, VU_F_PATCH, "VMS842L2A_BACKUP");
+        CHECK(f && f->excluded == VU_X_EXCLUDE);
+        f = find(&pl, VU_F_PATCH, "VMS842L2A_SYS");
+        CHECK(f && f->excluded == VU_X_HOLD);
+        f = find(&pl, VU_F_UPDATE, "CURL");
+        CHECK(f && f->excluded == VU_X_NONE);
+        CHECK(find(&pl, VU_F_CURRENT, "SSL3")->excluded == VU_X_NONE);
+        /* Taken away again: nothing marked. */
+        vu_excl_free(&l);
+        CHECK(vu_plan_exclude(&pl, &l) == 0);
+        vu_plan_free(&pl);
+        vu_catalog_free(&cat);
+        vu_inventory_free(&inv);
+    }
+    free(a);
+    free(b);
+
+    /* A held product's ECO kit is still offered; excluded, it isn't. */
+    memset(&e, 0, sizeof e);
+    strcpy(e.kitname, "X86VMS-PERFMGMT-V0301-1-ECO1");
+    strcpy(e.product, "PERFMGMT");
+    e.type = VU_T_PATCH;
+    vu_excl_set(&l, "PERFMGMT", VU_X_HOLD, "", "");
+    CHECK(vu_excl_blocks(&l, &e) == VU_X_NONE);
+    e.type = VU_T_LP;
+    CHECK(vu_excl_blocks(&l, &e) == VU_X_HOLD);
+    vu_excl_set(&l, "PERFMGMT", VU_X_EXCLUDE, "", "");
+    e.type = VU_T_PATCH;
+    CHECK(vu_excl_blocks(&l, &e) == VU_X_EXCLUDE);
+    vu_excl_free(&l);
+
+    /* Expected kit names (D28). */
+    CHECK(vu_entry_kit_expect(&e, NULL, VU_ARCH_X86, prod, sizeof prod, base, sizeof base) == 0);
+    CHECK_STR(prod, "VSI");
+    CHECK_STR(base, "X86VMS");
+    strcpy(e.kitname, "VSI-X86VMS-REDIS-V0602-1-1");
+    CHECK(vu_entry_kit_expect(&e, NULL, VU_ARCH_X86, prod, sizeof prod, base, sizeof base) == 1);
+    strcpy(e.kitname, "VMS842L2A_SYS-V0500");
+    {
+        vu_product hp;
+        memset(&hp, 0, sizeof hp);
+        strcpy(hp.producer, "HP");
+        CHECK(vu_entry_kit_expect(&e, &hp, VU_ARCH_AXP, prod, sizeof prod, base, sizeof base) == 0);
+        CHECK_STR(prod, "HP");
+        CHECK_STR(base, "AXPVMS");
+    }
+    CHECK(vu_install_command("VMS842L2A_SYS", "VSI", "AXPVMS", "VUPDATE$ROOT:[KITS.X]", 1, buf,
+                             sizeof buf) == 0);
+    CHECK_STR(buf, "PRODUCT INSTALL VMS842L2A_SYS /PRODUCER=VSI /BASE_SYSTEM=AXPVMS "
+                   "/SOURCE=VUPDATE$ROOT:[KITS.X] /SAVE_RECOVERY_DATA /OPTIONS=(SIGNED_KIT,NOCONFIRM)");
+    CHECK(vu_install_command("C", "VSI", "X86VMS", "D:[K]", 0, buf, 20) == -1);
+}
+
 /* Real portal replies, when present (Linux developer runs only). */
 static void test_real(void)
 {
@@ -642,6 +757,7 @@ int main(void)
     test_kitfiles();
     test_notes();
     test_recovery();
+    test_excl();
     test_real();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? EXIT_FAILURE : EXIT_SUCCESS;

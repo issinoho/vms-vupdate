@@ -17,6 +17,7 @@ typedef struct {
     vu_find_t kind;
     const vu_product *installed; /* NULL for a patch never installed */
     const vu_entry *entry;       /* NULL for CURRENT when none matched, and NOTINCAT */
+    int excluded;                /* VU_X_* (vu_excl.h): 0 from vu_plan_build */
 } vu_finding;
 
 typedef struct {
