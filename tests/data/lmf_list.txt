@@ -1,0 +1,156 @@
+! Synthetic LICENSE LIST/FULL/SELECTION_WEIGHT output (D11): made-up authorizations.
+License Management Facility  V2.0
+  
+License Database File:       SYS$COMMON:[SYSEXE]LMF$LICENSE.LDB;1
+Created on:                   6-JAN-2022
+Created by user:             SYSTEM
+Created by LMF Version:      V2.0
+  
+-----------------------------------
+Issuer:                      VSI
+Authorization:               TEST-AUTH-COBOL
+Product Name:                COBOL
+Producer:                    VSI
+Units:                       0
+Version:                     0.0
+Release Date:                (none)
+PAK Termination Date:        10-DEC-2026
+Availability:                H (Alpha & IA64 Layered Products)
+Activity:                    0
+Options:                     ALPHA
+Selection Weight:            1300 (Default Weight)
+Hardware ID:                 
+  
+Revision Level:              1
+Status:                      Active
+Command:                     REGISTER
+Modified by user:            TEST
+Modified on:                  1-DEC-2026 10:00:00.00
+  
+-----------------------------------
+Issuer:                      VSI
+Authorization:               TEST-AUTH-FORTRAN
+Product Name:                FORTRAN
+Producer:                    VSI
+Units:                       0
+Version:                     0.0
+Release Date:                (none)
+PAK Termination Date:        10-DEC-2026
+Availability:                H (Alpha & IA64 Layered Products)
+Activity:                    0
+Options:                     ALPHA
+Selection Weight:            1300 (Default Weight)
+Hardware ID:                 
+  
+Revision Level:              1
+Status:                      Active
+Command:                     REGISTER
+Modified by user:            TEST
+Modified on:                  1-DEC-2026 10:00:00.00
+  
+-----------------------------------
+Issuer:                      VSI
+Authorization:               TEST-AUTH-FORTRAN
+Product Name:                FORTRAN
+Producer:                    VSI
+Units:                       0
+Version:                     0.0
+Release Date:                (none)
+PAK Termination Date:        (none)
+Availability:                H (Alpha & IA64 Layered Products)
+Activity:                    0
+Options:                     ALPHA
+Selection Weight:            1300 (Default Weight)
+Hardware ID:                 
+  
+Revision Level:              1
+Status:                      Active
+Command:                     REGISTER
+Modified by user:            TEST
+Modified on:                  1-DEC-2026 10:00:00.00
+  
+-----------------------------------
+Issuer:                      VSI
+Authorization:               TEST-AUTH-BASIC
+Product Name:                BASIC
+Producer:                    VSI
+Units:                       0
+Version:                     0.0
+Release Date:                (none)
+PAK Termination Date:         1-DEC-2026
+Availability:                H (Alpha & IA64 Layered Products)
+Activity:                    0
+Options:                     ALPHA
+Selection Weight:            1300 (Default Weight)
+Hardware ID:                 
+  
+Revision Level:              1
+Status:                      Disabled
+Command:                     REGISTER
+Modified by user:            TEST
+Modified on:                  1-DEC-2026 10:00:00.00
+  
+-----------------------------------
+Issuer:                      VSI
+Authorization:               TEST-AUTH-PASCAL
+Product Name:                PASCAL
+Producer:                    VSI
+Units:                       0
+Version:                     0.0
+Release Date:                (none)
+PAK Termination Date:         1-NOV-2026
+Availability:                H (Alpha & IA64 Layered Products)
+Activity:                    0
+Options:                     ALPHA
+Selection Weight:            1300 (Default Weight)
+Hardware ID:                 
+  
+Revision Level:              1
+Status:                      Active
+Command:                     REGISTER
+Modified by user:            TEST
+Modified on:                  1-DEC-2026 10:00:00.00
+  
+-----------------------------------
+Issuer:                      VSI
+Authorization:               TEST-AUTH-C
+Product Name:                C
+Producer:                    VSI
+Units:                       0
+Version:                     0.0
+Release Date:                (none)
+PAK Termination Date:        31-DEC-2027
+Availability:                H (Alpha & IA64 Layered Products)
+Activity:                    0
+Options:                     ALPHA
+Selection Weight:            1300 (Default Weight)
+Hardware ID:                 
+Modified Termination Date:   20-DEC-2026
+  
+Revision Level:              1
+Status:                      Active
+Command:                     REGISTER
+Modified by user:            TEST
+Modified on:                  1-DEC-2026 10:00:00.00
+  
+-----------------------------------
+Issuer:                      VSI
+Authorization:               TEST-AUTH-ALPHA-LP
+Product Name:                ALPHA-LP
+Producer:                    VSI
+Units:                       0
+Version:                     0.0
+Release Date:                (none)
+PAK Termination Date:        (none)
+Availability:                H (Alpha & IA64 Layered Products)
+Activity:                    0
+Options:                     ALPHA
+Selection Weight:            1300 (Default Weight)
+Hardware ID:                 
+  
+Revision Level:              1
+Status:                      Active
+Command:                     REGISTER
+Modified by user:            TEST
+Modified on:                  1-DEC-2026 10:00:00.00
+  

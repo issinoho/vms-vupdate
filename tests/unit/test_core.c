@@ -4,6 +4,8 @@
 #include "vu_auth.h"
 #include "vu_cat.h"
 #include "vu_excl.h"
+#include "vu_lic.h"
+#include "vl_util.h"
 #include "vu_pcsi.h"
 #include "vu_plan.h"
 #include "vu_report.h"
@@ -722,6 +724,60 @@ static void test_excl(void)
     CHECK(vu_install_command("C", "VSI", "X86VMS", "D:[K]", 0, buf, 20) == -1);
 }
 
+/* Licence findings (D31), on synthetic LMF and bundle text. */
+static void test_lic(void)
+{
+    vl_db db;
+    static vl_pak paks[8];
+    vu_bpak b[8];
+    int idx[8], n, ext, add;
+    long today, latest;
+    char buf[512], date[16];
+    char *a = need("tests/data/lmf_list.txt"), *t = need("tests/data/bundle_paks.txt");
+    if (!a || !t)
+        return;
+    vl_db_init(&db);
+    CHECK(vl_parse_list(a, &db) == 7);
+    today = vl_days(2026, 12, 4);
+    vu_lic_date(today, date, sizeof date);
+    CHECK_STR(date, "4-DEC-2026");
+    vu_lic_date(vl_days(2000, 2, 29), date, sizeof date);
+    CHECK_STR(date, "29-FEB-2000");
+    vu_lic_date(vl_days(1970, 1, 1), date, sizeof date);
+    CHECK_STR(date, "1-JAN-1970");
+    /* PASCAL ended, COBOL ends 10-DEC, C's modified date 20-DEC; FORTRAN has a licence
+     * with no end, BASIC is disabled, ALPHA-LP never ends. */
+    n = vu_lic_ending(&db, today, VU_LIC_SOON, idx, 8);
+    CHECK(n == 3);
+    if (n == 3) {
+        CHECK_STR(db.l[idx[0]].product, "PASCAL");
+        CHECK_STR(db.l[idx[1]].product, "COBOL");
+        CHECK_STR(db.l[idx[2]].product, "C");
+    }
+    CHECK(vu_lic_ending(&db, today, 5, idx, 8) == 1); /* only PASCAL */
+    CHECK(vu_lic_ending(&db, today, VU_LIC_SOON, idx, 1) == 1);
+
+    n = vl_pak_import(t, paks, 8);
+    CHECK(n == 4);
+    CHECK(vu_bundle_summary(paks, n, buf, sizeof buf) < sizeof buf);
+    CHECK(strstr(buf, "COBOL VSI 30-APR-2027\n") != NULL);
+    CHECK(strstr(buf, "TEST-BUNDLE") == NULL && strstr(buf, "AAAA") == NULL); /* no secrets */
+    CHECK(vu_bundle_parse(buf, b, 8) == 4);
+    CHECK(b[2].term == vl_days(2027, 4, 30) && strcmp(b[2].product, "DQS") == 0);
+    vu_bundle_compare(b, 4, &db, today, &ext, &add, &latest);
+    CHECK(ext == 2 && add == 1 && latest == vl_days(2027, 4, 30)); /* COBOL, PASCAL; DQS */
+    /* The same bundle after its licences ended: nothing (AMBASSADOR_26 in 2026). */
+    vu_bundle_compare(b, 4, &db, vl_days(2027, 5, 1), &ext, &add, &latest);
+    CHECK(ext == 0 && add == 0 && latest == -1);
+    CHECK(vu_bundle_parse("COBOL VSI\n", b, 8) == -1);
+    CHECK(vu_bundle_parse("COBOL VSI 31-FEB-2027\n", b, 8) == -1);
+    CHECK(vu_bundle_parse("X VSI -\n", b, 8) == 1 && b[0].term == -1);
+    CHECK(vu_bundle_parse("! not available\n", b, 8) == 0);
+    vl_db_free(&db);
+    free(a);
+    free(t);
+}
+
 /* Real portal replies, when present (Linux developer runs only). */
 static void test_real(void)
 {
@@ -758,6 +814,7 @@ int main(void)
     test_notes();
     test_recovery();
     test_excl();
+    test_lic();
     test_real();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? EXIT_FAILURE : EXIT_SUCCESS;

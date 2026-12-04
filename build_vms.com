@@ -23,7 +23,7 @@ $! Under /STANDARD=C99 only ANSI names get the DECC$ prefix: ALL_ENTRIES maps th
 $ base = "/POINTER_SIZE=32/PREFIX_LIBRARY_ENTRIES=ALL_ENTRIES/NAMES=(AS_IS,SHORTENED)" + float
 $ zinc = ""
 $ if f$trnlnm("ZLIB$ROOT") .nes. "" then zinc = ",ZLIB$ROOT:[INCLUDE]"
-$ cflags = "/STANDARD=C99" + base + "/INCLUDE=([.src.core],[.src.third.cjson],[.src.app]''zinc')"
+$ cflags = "/STANDARD=C99" + base + "/INCLUDE=([.src.core],[.src.third.cjson],[.src.third.vlmf],[.src.app]''zinc')"
 $ if f$trnlnm("SSL3$INCLUDE") .eqs. ""
 $ then
 $   write sys$output "build: SSL3$INCLUDE is not defined (VSI OpenSSL 3 kit)"
@@ -37,9 +37,15 @@ $ close opt
 $ cjflags = "/STANDARD=RELAXED" + base + "/WARNINGS=DISABLE=ALL"
 $ cc'cjflags'/object=[.build]cjson.obj [.src.third.cjson]cjson.c
 $ if $severity .ne. 1 then goto failed
-$ core = "vu_ver,vu_pcsi,vu_cat,vu_plan,vu_auth,vu_report,vu_excl"
+$ core = "vu_ver,vu_pcsi,vu_cat,vu_plan,vu_auth,vu_report,vu_excl,vu_lic"
 $ library/create/object [.build]vucore.olb
 $ library/insert [.build]vucore.olb [.build]cjson.obj
+$! vms-vlmf's LMF and PAK code (D31): C99 and warning-free, so built as our own.
+$ cc'cflags'/object=[.build]vl_lic.obj [.src.third.vlmf]vl_lic.c
+$ if $severity .ne. 1 then goto failed
+$ cc'cflags'/object=[.build]vl_util.obj [.src.third.vlmf]vl_util.c
+$ if $severity .ne. 1 then goto failed
+$ library/insert [.build]vucore.olb [.build]vl_lic.obj,[.build]vl_util.obj
 $ i = 0
 $ core_loop:
 $   m = f$element(i, ",", core)
