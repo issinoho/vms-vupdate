@@ -12,6 +12,8 @@ It needs a VSI portal account. It is not a VSI product.
     $ VUPDATE SHOW OPENSSH           ! a kit's details: files, prerequisites, notes
     $ VUPDATE UPGRADE OPENSSH        ! download, check and install it
     $ VUPDATE UPGRADE/PATCHES/NOREBOOT   ! every patch that needs no reboot
+    $ VUPDATE UPGRADE/ALL/DRY_RUN    ! what it would do, with the PCSI commands
+    $ VUPDATE EXCLUDE OPENSSH        ! never offer it here (/HOLD: no updates)
     $ VUPDATE HELP                   ! all commands and qualifiers
 
 Setting it up
@@ -50,6 +52,23 @@ their recovery data and asks, even with /NOCONFIRM; in a batch job it
 installs no full kit while recovery data exists unless /DISCARD_RECOVERY_DATA
 is given. The same applies to installing any other full kit by hand, this
 one included.
+
+Dry run, exclusions and the change log
+--------------------------------------
+UPGRADE/DRY_RUN goes through the selection, the prerequisites and the order,
+shows what it would skip and the recovery-data warning, and prints the PRODUCT
+INSTALL command for each kit, installing nothing. No kit is downloaded, so the
+product, producer and base system are expected from the portal's kit names;
+with /DOWNLOAD_ONLY too the kits are downloaded and the commands are exact.
+
+VUPDATE EXCLUDE product never offers a product on this node; /HOLD keeps it at
+its installed version but still offers its ECO kits. VUPDATE INCLUDE takes it
+off the list, VUPDATE EXCLUDE alone lists them. CHECK shows them last, not
+counted; UPGRADE skips them under /ALL, /PATCHES, /UPDATES and /SECURITY and
+refuses one that is named. The list is VUPDATE$ROOT:[DATA]EXCLUSIONS.DAT.
+
+Each PRODUCT INSTALL and its outcome, and each EXCLUDE and INCLUDE, is
+appended to VUPDATE$ROOT:[DATA]VUPDATE.LOG with the time and user.
 
 Nightly check
 -------------

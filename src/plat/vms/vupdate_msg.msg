@@ -43,4 +43,13 @@ ABORTED     <!AZ>/FAO=1
 PARTIAL     <!UL kit!%S done, !UL failed or not reached (see above; failed kits are kept)>/FAO=2
 RECOVERY    <nothing installed: a full kit would delete patch recovery data; /DISCARD_RECOVERY_DATA accepts that>
 
+! Phase 5 (D28-D30).
+        .SEVERITY       INFORMATIONAL
+DRYRUN      <dry run: !UL kit!%S would be installed; nothing was changed>/FAO=1
+        .SEVERITY       SUCCESS
+EXCLUSIONS  <!UL exclusion!%S on this node (!AZ)>/FAO=2
+        .SEVERITY       ERROR
+BADEXCL     <line !UL of !AZ can't be read: correct or delete that line>/FAO=2
+EXCLUDED    <!AZ is excluded on this node: VUPDATE INCLUDE it first>/FAO=1
+
         .END

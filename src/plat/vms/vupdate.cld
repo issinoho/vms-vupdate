@@ -5,8 +5,10 @@
 !   VUPDATE SHOW product [/FIELD_TEST] [/REFRESH]
 !   VUPDATE UPGRADE [product[,...]] [/ALL] [/PATCHES] [/UPDATES] [/SECURITY]
 !                   [/NOREBOOT] [/NOCONFIRM] [/DISCARD_RECOVERY_DATA]
-!                   [/FIELD_TEST] [/DOWNLOAD_ONLY]
+!                   [/FIELD_TEST] [/DOWNLOAD_ONLY] [/DRY_RUN]
 !                   [/WORK=directory] [/REFRESH]
+!   VUPDATE EXCLUDE [product[,...] [/HOLD]]      (no product: list them)
+!   VUPDATE INCLUDE product[,...]
 !   VUPDATE HELP [topic...]
 !   VUPDATE VERSION
 
@@ -16,6 +18,8 @@ define type ACTIONS
     keyword CHECK,   syntax=VU_CHECK
     keyword SHOW,    syntax=VU_SHOW
     keyword UPGRADE, syntax=VU_UPGRADE
+    keyword EXCLUDE, syntax=VU_EXCLUDE
+    keyword INCLUDE, syntax=VU_INCLUDE
     keyword HELP,    syntax=VU_HELP
     keyword VERSION, syntax=VU_VERSION
 
@@ -56,10 +60,21 @@ define syntax VU_UPGRADE
     qualifier CONFIRM, default
     qualifier FIELD_TEST
     qualifier DOWNLOAD_ONLY
+    qualifier DRY_RUN
     qualifier WORK, value(required, type=$FILE)
     qualifier REFRESH
     disallow not (PRODUCT or ALL or SECURITY or PATCHES or UPDATES)
     disallow PRODUCT and ALL
+
+define syntax VU_EXCLUDE
+    parameter P1, label=ACTION, value(required, type=ACTIONS)
+    parameter P2, label=PRODUCT, value(list)
+    qualifier HOLD
+    disallow HOLD and not PRODUCT
+
+define syntax VU_INCLUDE
+    parameter P1, label=ACTION, value(required, type=ACTIONS)
+    parameter P2, label=PRODUCT, prompt="Product", value(required, list)
 
 define syntax VU_HELP
     parameter P1, label=ACTION, value(required, type=ACTIONS)

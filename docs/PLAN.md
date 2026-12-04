@@ -71,8 +71,10 @@ Like SSHLOGS in vms-dcl-tools.
 4. Nightly batch, x86 + Alpha kits, release per the vms-* family process. **In progress 2026-11-21**:
    nightly verified in the dev tree on AXPBOX (D24, N25); kits built on both (D23). Waiting: kit
    install test (system-wide, user's go-ahead), GitHub repo and release, family site.
-5. **Planned** (from forum feedback on 0.1.2, 2026-12-04): for production systems, show what a
-   run would do without doing it, and keep routine runs away from chosen products.
+5. **Built 2026-12-04, not released** (from forum feedback on 0.1.2): for production systems, show
+   what a run would do without doing it, and keep routine runs away from chosen products. Decisions
+   D28 (dry run), D29 (exclusions), D30 (change log); verified in N30. The design notes below are
+   kept as written; where they differ, the decisions rule (no override qualifier, for one).
    - **Dry run**: `UPGRADE ... /DRY_RUN` (name to settle) resolves the selection and prerequisites as
      usual, then prints the ordered kit list and the exact `PRODUCT INSTALL` command for each kit
      (qualifiers included, /SOURCE as it would be) and installs nothing. It also shows the decisions a real run

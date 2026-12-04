@@ -166,3 +166,34 @@ not found; both message lines kept through later good runs; STOP ALL removed the
 installed over 0.1.1 the same day (x86 interactive, AXPBOX in batch): the sign-in kept, CHECK working,
 the post-install warning shown, START's job on the job file. Not yet run: its first real 02:00 run, an
 upgrade from 0.1.2, STOP ALL against another user's job, the mail.
+
+D28 (user, 2026-12-04, phase 5). **Dry run: UPGRADE /DRY_RUN.** Selects, resolves prerequisites
+(release notes are fetched to [CACHE] as in a real run) and orders as usual, shows what a real run
+would skip and the recovery-data warning (D25) without asking, then prints each kit's `PRODUCT
+INSTALL` command and installs nothing: no terminal needed, no kit downloaded, exit VU__DRYRUN
+(informational). Without a download, PRODUCT INSTALL's product, producer and base system can only be
+expected from the portal kit name (producer prefix, else the installed product's, else VSI; base from
+the architecture), so those lines say "expected". With /DOWNLOAD_ONLY the kits are downloaded and
+unpacked into [KITS] as usual and the commands printed are the exact ones, from the .PCSI file names,
+including any other kits of an archive installed first (D21). Rejected: always downloading (slow, fills
+the work directory).
+
+D29 (user, 2026-12-04, phase 5). **Exclusions: VUPDATE EXCLUDE and INCLUDE.** `VUPDATE EXCLUDE
+product[,...]` never offers the product; `/HOLD` holds it at its installed version (no update, but
+its ECO kits, such as PERFMGMT V3.1-1ECO1, are still offered; a held OpenVMS patch family gets no newer
+kit); `VUPDATE INCLUDE product[,...]` takes the entry away; `VUPDATE
+EXCLUDE` alone lists them. Stored per node in VUPDATE$ROOT:[DATA]EXCLUSIONS.DAT (owner-only like the
+rest of [DATA]), one `NAME EXCLUDE|HOLD date user` line each, written only by these commands; a line
+VUPDATE can't read is an error naming the line, never skipped. Names match as UPGRADE's do: the PCSI
+name, or the part of an OpenVMS patch family after its code (SYS excludes VMS842L2A_SYS and its
+successors). CHECK lists excluded findings last, in their own section, not counted in the exit status;
+the nightly job stops reading at that heading, so they don't count as changes. UPGRADE skips them under
+/ALL, /PATCHES, /UPDATES and /SECURITY, saying so; a named one is refused ("VUPDATE INCLUDE it first"):
+no override qualifier, so an exclusion can't be bypassed by a routine command. A kit whose
+prerequisite is excluded (or a held product's update) is skipped as blocked. The matching is in
+src/core (vu_excl_*). Rejected: a hand-edited file (typos found late).
+
+D30 (2026-12-04, phase 5). **Change log.** Each PRODUCT INSTALL (command, status) and each EXCLUDE or
+INCLUDE is appended to VUPDATE$ROOT:[DATA]VUPDATE.LOG (VUPDATE$LOG overrides) with the time, node and
+user, as vms-vlmf's D5. A dry run and CHECK change nothing and log nothing. Failing to write the log
+warns and goes on: the install itself has its PCSI history.

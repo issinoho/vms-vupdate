@@ -178,3 +178,19 @@ VMS922X_UPDATE not offered, PERL540 as V5.40-2, the D25 guard in batch both ways
 run with the reboot list right, PRODUCT REMOVE leaving nothing. VMS923X_TIMEZONE V1.0 needs a reboot
 though the portal says it doesn't. `F$MESSAGE($STATUS)` after VUPDATE gives NOMSG (not looked into).
 PRODUCT REMOVE VUPDATE, where patch recovery data exists, gets PCSI's own recovery-data question.
+
+N30. **Phase 5 on both nodes** (2026-12-04, dev tree, test exclusion file and log via
+VUPDATE$EXCLUSIONS and VUPDATE$LOG). Unit tests: Linux 258 checks, x86 and AXPBOX 255 (the
+real-portal ones are Linux only). x86 (E9.2-4): EXCLUDE OPENSSH,PHP and CXX/HOLD listed with date
+and user; CHECK put them under "Excluded on this node" and counted 8 of 11 updates; CHECK/SECURITY
+with only PHP's security fix excluded gave VU__CURRENT; UPGRADE OPENSSH/DRY_RUN refused
+(VU__EXCLUDED); UPGRADE/UPDATES/DRY_RUN skipped the three and printed eight expected commands
+(VU__DRYRUN), also with SYS$COMMAND on NL:; INCLUDE PHP,NOSUCH; a hand-added "BROKEN PIN" line
+gave VU__BADEXCL naming line 6; the log had one line per change and nothing for dry runs.
+UPGRADE X86ASM/DRY_RUN/DOWNLOAD_ONLY downloaded (MD5 matched) and printed the command read from
+VSI-X86VMS-X86ASM-V1001-4-1.PCSI$COMPRESSED, the same as the expected one; the kit was deleted.
+First run found INCLUDE asking the CLI for /HOLD, which its syntax lacks (CLI-F-SYNTAX): fixed.
+AXPBOX (V8.4-2L2, batch): EXCLUDE CURL, SYS/HOLD, CHECK and UPGRADE/ALL/DRY_RUN the same; with
+VUPDATE$TEST_RECOVERY_FILE the dry run printed the D25 warning (RMSDEF, MISC) and asked nothing.
+Not run: a real install with the log (installs are the user's), the nightly job reading up to
+the Excluded heading, a prerequisite blocked by an exclusion (no such case in either catalogue).

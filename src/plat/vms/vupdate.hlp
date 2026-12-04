@@ -8,7 +8,8 @@
 
    VUPDATE action [parameters] [/qualifiers]
 
- The actions are LOGIN, LOGOUT, CHECK, SHOW, UPGRADE, HELP and VERSION. A VSI
+ The actions are LOGIN, LOGOUT, CHECK, SHOW, UPGRADE, EXCLUDE, INCLUDE, HELP
+ and VERSION. A VSI
  portal account is needed (VUPDATE LOGIN once per node).
 
  VUPDATE never installs an OpenVMS upgrade: it reports one. Kits must pass
@@ -56,6 +57,9 @@
 
  The catalogue is cached for an hour and package details for a day, in
  VUPDATE$ROOT:[CACHE]; a CHECK answered from the cache needs no network.
+
+ Products excluded or held with VUPDATE EXCLUDE are listed last, under
+ their own heading, and are not counted.
 
  Exit status: success (VUPDATE-S-CURRENT) when there is nothing to do,
  informational (VUPDATE-I-UPDATES) when there is, so a batch job can test
@@ -122,6 +126,14 @@
  with /NOCONFIRM; without a terminal it installs no full kit unless
  /DISCARD_RECOVERY_DATA is given.
 
+ Products excluded or held with VUPDATE EXCLUDE are skipped under /ALL,
+ /PATCHES, /UPDATES and /SECURITY; naming one is an error (VUPDATE INCLUDE
+ it first). Each PRODUCT INSTALL and its outcome is appended to the change
+ log, VUPDATE$ROOT:[DATA]VUPDATE.LOG.
+
+ /DRY_RUN shows what a run would do, with the PRODUCT INSTALL commands, and
+ installs nothing.
+
  Installing needs the privileges PRODUCT INSTALL needs.
 
  Format
@@ -153,6 +165,17 @@
  Downloads, checks and unpacks the kits but doesn't install them. Each kit
  is left in its own directory under the work directory, ready for PRODUCT
  INSTALL.
+
+3 /DRY_RUN
+ Shows what the run would do and installs nothing: the kits in install
+ order with their prerequisites, the kits it would skip, the warning about
+ patch recovery data, and the PRODUCT INSTALL command for each kit. Asks
+ nothing, so it also runs in batch. Release notes are fetched, to find
+ prerequisites, but no kit is downloaded, so the product, producer and base
+ system in each command are expected from the portal's kit name. With
+ /DOWNLOAD_ONLY the kits are downloaded and unpacked as usual and the
+ commands shown are exact, including any other kit of an archive that is
+ installed first. Exit status VUPDATE-I-DRYRUN.
 
 3 /FIELD_TEST
  As for CHECK: also considers field-test kits.
@@ -186,6 +209,42 @@
  Where kits are downloaded and unpacked; default VUPDATE$ROOT:[KITS].
  Each kit gets a subdirectory.
 
+2 EXCLUDE
+ Keeps products away from CHECK and UPGRADE on this node, for systems
+ where routine runs must not change them. An excluded product is never
+ offered. With /HOLD it is held at its installed version: no update is
+ offered, but its ECO kits are (an OpenVMS patch family held gets no newer
+ kit). VUPDATE INCLUDE takes a product off the list. With no product,
+ EXCLUDE lists the products excluded and held, with when and by whom.
+
+ A patch family can be named by the part after its code: SYS covers
+ VMS842L2A_SYS and the families of later releases.
+
+ CHECK lists excluded findings last, not counted in its exit status, and
+ the nightly job ignores them. UPGRADE skips them under /ALL, /PATCHES,
+ /UPDATES and /SECURITY, refuses one that is named, and skips a kit that
+ needs an excluded kit first.
+
+ The list is VUPDATE$ROOT:[DATA]EXCLUSIONS.DAT; changes are recorded in the
+ change log, VUPDATE$ROOT:[DATA]VUPDATE.LOG.
+
+ Format
+
+   VUPDATE EXCLUDE [product[,...]] [/HOLD]
+
+3 /HOLD
+ Holds the products at their installed versions instead of excluding them:
+ their ECO kits are still offered. Given for a product already excluded,
+ changes it to held (and the other way round without /HOLD).
+
+2 INCLUDE
+ Takes products off the exclusion list (see EXCLUDE), so CHECK and
+ UPGRADE offer them again.
+
+ Format
+
+   VUPDATE INCLUDE product[,...]
+
 2 HELP
  Shows this help. VUPDATE HELP UPGRADE /NOREBOOT goes straight to a topic.
 
@@ -206,6 +265,8 @@
  VUPDATE$CREDENTIALS   another credential file than [DATA]CREDENTIALS.DAT
  VUPDATE$CA_FILE       another CA bundle than [DATA]CACERT.PEM
  VUPDATE$PROXY         a proxy URL for all VUPDATE connections
+ VUPDATE$EXCLUSIONS    another exclusion list than [DATA]EXCLUSIONS.DAT
+ VUPDATE$LOG           another change log than [DATA]VUPDATE.LOG
 
 2 Examples
    $ VUPDATE LOGIN
@@ -215,3 +276,7 @@
    $ VUPDATE UPGRADE OPENSSH
    $ VUPDATE UPGRADE/PATCHES/NOREBOOT
    $ VUPDATE UPGRADE/ALL/DOWNLOAD_ONLY/WORK=DKA100:[KITS]
+   $ VUPDATE UPGRADE/PATCHES/DRY_RUN
+   $ VUPDATE EXCLUDE OPENSSH
+   $ VUPDATE EXCLUDE PERFMGMT/HOLD
+   $ VUPDATE INCLUDE OPENSSH

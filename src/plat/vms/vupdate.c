@@ -1,13 +1,16 @@
-/* vupdate.c - the VUPDATE verb (vupdate.cld): LOGIN, LOGOUT, CHECK (phase 1).
- * SHOW and UPGRADE come in phase 2.
+/* vupdate.c - the VUPDATE verb (vupdate.cld): LOGIN, LOGOUT, CHECK, SHOW, UPGRADE,
+ * EXCLUDE, INCLUDE, HELP, VERSION.
  *
  * Files (logicals override for development, see dev_setup.com):
  *   credentials  VUPDATE$CREDENTIALS, else VUPDATE$ROOT:[DATA]CREDENTIALS.DAT
  *   CA bundle    VUPDATE$CA_FILE,     else VUPDATE$ROOT:[DATA]CACERT.PEM
  *   cache        VUPDATE$ROOT:[CACHE]  catalogue 1 h, package details 24 h
+ *   exclusions   VUPDATE$EXCLUSIONS,  else VUPDATE$ROOT:[DATA]EXCLUSIONS.DAT (D29)
+ *   change log   VUPDATE$LOG,         else VUPDATE$ROOT:[DATA]VUPDATE.LOG (D30)
  *   proxy        VUPDATE$PROXY (a URL), when defined */
 #include "vu_auth.h"
 #include "vu_cat.h"
+#include "vu_excl.h"
 #include "vu_http.h"
 #include "vu_kit.h"
 #include "vu_pcsi.h"
@@ -72,6 +75,10 @@ FILE *fdopen(int fd, const char *mode);
 #define VU__ABORTED VU_MSG(23, STS$K_ERROR)
 #define VU__PARTIAL VU_MSG(24, STS$K_ERROR)
 #define VU__RECOVERY VU_MSG(25, STS$K_ERROR)
+#define VU__DRYRUN VU_MSG(26, STS$K_INFO)
+#define VU__EXCLUSIONS VU_MSG(27, STS$K_SUCCESS)
+#define VU__BADEXCL VU_MSG(28, STS$K_ERROR)
+#define VU__EXCLUDED VU_MSG(29, STS$K_ERROR)
 
 #define CAT_MAX_AGE 3600
 #define DETAIL_MAX_AGE 86400
@@ -259,6 +266,55 @@ static long age_of(const char *path)
     if (stat(path, &st) != 0)
         return -1;
     return (long)(time(NULL) - st.st_mtime);
+}
+
+/* ---------- change log (D30) and exclusions (D29) ---------- */
+
+/* Append one line to the change log: time, node, user, text. A log that can't be
+ * written warns once; the change itself goes ahead. */
+static void log_change(const char *text)
+{
+    static int warned;
+    const char *path = path_of("VUPDATE$LOG", "VUPDATE$ROOT:[DATA]VUPDATE.LOG");
+    const char *who = getenv("USER");
+    char when[32], node[32];
+    time_t now = time(NULL);
+    FILE *f = fopen(path, "a");
+    if (!f) {
+        if (!warned)
+            printf("  (warning: cannot write the change log %s)\n", path);
+        warned = 1;
+        return;
+    }
+    strftime(when, sizeof when, "%d-%b-%Y %H:%M:%S", localtime(&now));
+    syi_str(SYI$_SCSNODE, node, sizeof node);
+    fprintf(f, "%s %s %s %s\n", when, node, who && *who ? who : "?", text);
+    fclose(f);
+}
+
+static const char *excl_path(void)
+{
+    return path_of("VUPDATE$EXCLUSIONS", "VUPDATE$ROOT:[DATA]EXCLUSIONS.DAT");
+}
+
+/* The exclusion list; none when the file doesn't exist. 0 or a message value. */
+static unsigned int excl_load(vu_excl_list *l)
+{
+    struct stat sb;
+    char *t;
+    int bad = 0, rc;
+    memset(l, 0, sizeof *l);
+    if (stat(excl_path(), &sb) != 0)
+        return 0;
+    if (!(t = slurp(excl_path(), 1L << 20)))
+        return msg(VU__KIT, 2, excl_path(), "cannot be read (privileges?)");
+    rc = vu_excl_parse(t, l, &bad);
+    free(t);
+    if (rc == -1) {
+        vu_excl_free(l);
+        return msg_ns(VU__BADEXCL, (unsigned int)bad, excl_path());
+    }
+    return rc ? msg(VU__FAILED, 1, "out of memory", 0) : 0;
 }
 
 /* ---------- terminal input ---------- */
@@ -513,6 +569,7 @@ typedef struct {
     vu_inventory inv;
     vu_catalog cat;
     vu_plan pl;
+    vu_excl_list excl;
     int *flags; /* VU_FL_* per finding */
     char arch_name[32], node[32], os[32];
     const char *arch;
@@ -524,6 +581,7 @@ typedef struct {
 static void ctx_close(ctx_t *c)
 {
     free(c->flags);
+    vu_excl_free(&c->excl);
     if (c->have_plan)
         vu_plan_free(&c->pl);
     if (c->have_cat)
@@ -651,6 +709,9 @@ static unsigned int ctx_open(ctx_t *c)
             c->flags[i] = VU_FL_SECURITY;
         }
     }
+    if ((st = excl_load(&c->excl)) != 0)
+        return st;
+    vu_plan_exclude(&c->pl, &c->excl);
     return 0;
 }
 
@@ -699,7 +760,8 @@ static unsigned int do_check(void)
         int head = 0;
         for (i = 0; i < c.pl.n; i++) {
             const vu_finding *f = &c.pl.f[i];
-            if (f->kind != order[k] || (!vu_finding_actionable(f->kind) && !show_all))
+            if (f->kind != order[k] || (!vu_finding_actionable(f->kind) && !show_all)
+                || f->excluded)
                 continue;
             if (only_sec && !(c.flags[i] & VU_FL_SECURITY))
                 continue;
@@ -711,10 +773,26 @@ static unsigned int do_check(void)
             fprintf(out, "%s\n", line);
         }
     }
+    /* Excluded findings last, under their own heading: the nightly job reads no
+     * further (D29). */
+    {
+        int head = 0;
+        for (i = 0; i < c.pl.n; i++) {
+            const vu_finding *f = &c.pl.f[i];
+            if (!f->excluded || (only_sec && !(c.flags[i] & VU_FL_SECURITY)))
+                continue;
+            if (!head) {
+                fprintf(out, "\nExcluded on this node (VUPDATE EXCLUDE; not counted)\n");
+                head = 1;
+            }
+            vu_report_line(f, c.flags[i], line, sizeof line);
+            fprintf(out, "%s  [%s]\n", line, f->excluded == VU_X_HOLD ? "held" : "excluded");
+        }
+    }
     for (i = 0; i < c.pl.n; i++) {
         if (c.pl.f[i].installed && c.pl.f[i].kind != VU_F_PATCH)
             nvsi++;
-        if (vu_finding_actionable(c.pl.f[i].kind)
+        if (vu_finding_actionable(c.pl.f[i].kind) && !c.pl.f[i].excluded
             && (!only_sec || (c.flags[i] & VU_FL_SECURITY)))
             nact++;
     }
@@ -1247,14 +1325,20 @@ static unsigned int install_kit(job_t *j, const char *kitfile)
     /* SIGNED_KIT: PCSI refuses a kit whose VSI signature doesn't validate (D18).
      * NOCONFIRM skips only PCSI's "these products?" question: the user has already
      * confirmed VUPDATE's list (or gave /NOCONFIRM). Kit questions are still asked. */
-    snprintf(cmd, sizeof cmd,
-             "PRODUCT INSTALL %s /PRODUCER=%s /BASE_SYSTEM=%s /SOURCE=%s%s /OPTIONS=(SIGNED_KIT,NOCONFIRM)",
-             product, producer, base, j->dir,
-             j->e->type == VU_T_PATCH ? " /SAVE_RECOVERY_DATA" : "");
+    if (vu_install_command(product, producer, base, j->dir, j->e->type == VU_T_PATCH, cmd,
+                           sizeof cmd) != 0)
+        return msg(VU__KIT, 2, kitfile, "the PRODUCT INSTALL command is too long");
     printf("  $ %s\n", cmd);
     fflush(stdout);
+    log_change(cmd);
     dsc(&dc, cmd, strlen(cmd));
     st = lib$spawn(&dc, 0, 0, &flags, 0, 0, &status, 0, 0, 0, 0, 0, 0);
+    {
+        char done[120];
+        snprintf(done, sizeof done, "  status %%X%08X: %s %s", (st & 1) ? status : st,
+                 product, (st & 1) && (status & 1) ? "installed" : "NOT installed");
+        log_change(done);
+    }
     if (!(st & 1) || !(status & 1)) {
         char why[80];
         snprintf(why, sizeof why, "PRODUCT INSTALL failed (%%X%08X); the kit is kept",
@@ -1277,6 +1361,59 @@ static unsigned int install_job(job_t *j)
     return install_kit(j, j->kitfile);
 }
 
+/* UPGRADE /DRY_RUN (D28): each kit's PRODUCT INSTALL command, nothing installed.
+ * fetch: download and unpack (with /DOWNLOAD_ONLY), so the commands are the exact
+ * ones from the .PCSI file names; else expected from the portal kit name. */
+static unsigned int dry_run(ctx_t *c, const size_t *order, const char *work, int fetch)
+{
+    char cmd[600], producer[32], base[16], product[64];
+    unsigned int n = 0;
+    size_t i;
+    int x;
+    if (fetch && make_dir(work) != 0)
+        return msg(VU__KIT, 2, work, "cannot create the work directory");
+    if (fetch)
+        printf("\nThe PRODUCT INSTALL commands, read from the downloaded kits:\n");
+    else
+        printf("\nThe PRODUCT INSTALL commands to expect. Product, producer and base system\n"
+               "come from the portal's kit names; /DRY_RUN/DOWNLOAD_ONLY downloads the kits\n"
+               "and shows the exact commands, with any other kits an archive installs first.\n");
+    for (i = 0; i < njobs; i++) {
+        job_t *j = &jobs[order[i]];
+        int patch = j->e->type == VU_T_PATCH;
+        printf("\n[%lu/%lu] %s\n", (unsigned long)(i + 1), (unsigned long)njobs, j->e->kitname);
+        if (fetch) {
+            if (!j->kitfile[0] && fetch_job(c, j, work) != 0) {
+                printf("  (not downloaded, so no command)\n");
+                continue;
+            }
+            for (x = 0; x <= j->nfirst; x++) {
+                const char *kf = x < j->nfirst ? j->first[x] : j->kitfile;
+                if (!vu_kitfile_parse(kf, producer, sizeof producer, base, sizeof base, product,
+                                      sizeof product)
+                    || vu_install_command(product, producer, base, j->dir, patch, cmd,
+                                          sizeof cmd) != 0) {
+                    msg(VU__KIT, 2, kf, "is not a producer-base-product-version kit name");
+                    continue;
+                }
+                printf("  $ %s\n", cmd);
+            }
+        } else {
+            if (kit_dir(work, j->e->kitname, j->dir, sizeof j->dir) != 0)
+                return msg(VU__KIT, 2, work, "/WORK must be a directory such as DEV:[DIR]");
+            vu_entry_kit_expect(j->e, vu_inventory_find(&c->inv, j->e->product), c->archbit,
+                                producer, sizeof producer, base, sizeof base);
+            if (vu_install_command(j->e->product, producer, base, j->dir, patch, cmd,
+                                   sizeof cmd) == 0)
+                printf("  $ %s\n", cmd);
+        }
+        n++;
+    }
+    if (fetch)
+        printf("\nThe kits stay in %s.\n", work);
+    return msg_n(VU__DRYRUN, n);
+}
+
 static unsigned int do_upgrade(void)
 {
     ctx_t c;
@@ -1286,6 +1423,7 @@ static unsigned int do_upgrade(void)
     int patches = present("PATCHES"), updates = present("UPDATES");
     int reboot_ok = present("REBOOT"); /* /NOREBOOT: skip kits that need a restart */
     int discard = present("DISCARD_RECOVERY_DATA");
+    int dry = present("DRY_RUN"); /* D28 */
     const char *n_items[MAX_JOBS];
     const char *pre_names[MAX_JOBS][VU_MAXPREREQ];
     const char *const *pre_ptr[MAX_JOBS];
@@ -1322,6 +1460,16 @@ static unsigned int do_upgrade(void)
             || !(all || named || (only_sec && (c.flags[i] & VU_FL_SECURITY))
                  || (patches && f->kind == VU_F_PATCH) || (updates && f->kind == VU_F_UPDATE)))
             continue;
+        /* Excluded (D29): skipped when selected by kind, refused when named. */
+        if (f->excluded && named) {
+            st = msg(VU__EXCLUDED, 1, f->entry->product, 0);
+            break;
+        }
+        if (f->excluded) {
+            printf("  skipped: %s %s (%s on this node)\n", f->entry->product, f->entry->ver,
+                   f->excluded == VU_X_HOLD ? "held" : "excluded");
+            continue;
+        }
         if (f->kind == VU_F_OSUPGRADE) {
             printf("  %s %s: an OpenVMS upgrade, reported only (VUPDATE never installs one)\n",
                    f->entry->product, f->entry->ver);
@@ -1358,7 +1506,11 @@ static unsigned int do_upgrade(void)
             for (k = 0; k < c.cat.n; k++)
                 if (q->package_number && c.cat.e[k].package_number == q->package_number)
                     break;
-            if (k == c.cat.n) {
+            if (k < c.cat.n && vu_excl_blocks(&c.excl, &c.cat.e[k])) {
+                printf("  %s needs %s, which is excluded on this node\n", jobs[i].e->kitname,
+                       c.cat.e[k].kitname);
+                jobs[i].blocked = "needs a kit excluded on this node";
+            } else if (k == c.cat.n) {
                 /* Not in the catalogue and not installed: release notes also name
                  * alternatives ("L1A_x or L2A_x") and recommended kits (N22), so
                  * this only warns; VSI's kit procedure checks what is required. */
@@ -1451,7 +1603,8 @@ static unsigned int do_upgrade(void)
         st = msg(VU__FAILED, 1, "the prerequisites form a cycle", 0);
         goto out;
     }
-    printf("%s %lu kit%s, in this order:\n", download_only ? "Download" : "Install",
+    printf("%s %lu kit%s, in this order:\n",
+           dry ? "Dry run: would install" : download_only ? "Download" : "Install",
            (unsigned long)njobs, njobs == 1 ? "" : "s");
     for (i = 0; i < njobs; i++) {
         const job_t *j = &jobs[order[i]];
@@ -1471,7 +1624,7 @@ static unsigned int do_upgrade(void)
      * is asked even with /NOCONFIRM; without a terminal it needs
      * /DISCARD_RECOVERY_DATA. */
     recovery_ok = patched_this_run = 0;
-    if (!download_only) {
+    if (!download_only || dry) {
         size_t last_full = 0, before = 0;
         int any_full = 0, sets = 0, np = 0, x;
         char rnames[12][48];
@@ -1505,7 +1658,10 @@ static unsigned int do_upgrade(void)
                 printf("  This run also installs %lu patch%s before a full kit "
                        "(prerequisites), whose recovery data is lost too.\n",
                        (unsigned long)before, before == 1 ? "" : "es");
-            if (discard) {
+            if (dry) {
+                printf("  A real run asks before going on; without a terminal it installs\n"
+                       "  nothing unless /DISCARD_RECOVERY_DATA is given.\n");
+            } else if (discard) {
                 printf("  /DISCARD_RECOVERY_DATA given: going ahead.\n");
                 recovery_ok = 1;
             } else if (ask("Install the full kits anyway, losing that recovery data? [NO]: ", 1,
@@ -1523,6 +1679,10 @@ static unsigned int do_upgrade(void)
         } else if (any_full) {
             recovery_ok = 1; /* nothing to lose: no recovery data, no patches before */
         }
+    }
+    if (dry) {
+        st = dry_run(&c, order, work, download_only);
+        goto out;
     }
     if (!download_only && confirm) {
         if (!ask("Install these kits? [NO]: ", 1, line, sizeof line)) {
@@ -1633,6 +1793,88 @@ out:
     return st;
 }
 
+/* ---------- EXCLUDE and INCLUDE (D29) ---------- */
+
+static unsigned int excl_save(const vu_excl_list *l)
+{
+    size_t need = vu_excl_format(l, NULL, 0);
+    char *t = (char *)malloc(need + 1);
+    int rc;
+    if (!t)
+        return msg(VU__FAILED, 1, "out of memory", 0);
+    vu_excl_format(l, t, need + 1);
+    rc = write_file(excl_path(), t);
+    free(t);
+    if (rc != 0)
+        return msg(VU__KIT, 2, excl_path(), "cannot be written (privileges?)");
+    purge(excl_path());
+    return 0;
+}
+
+/* VUPDATE EXCLUDE [product[,...] [/HOLD]] and VUPDATE INCLUDE product[,...]. */
+static unsigned int do_exclude(int include)
+{
+    vu_excl_list l;
+    char names[16][64], when[16], text[16][120];
+    const char *who = getenv("USER");
+    int n = 0, m, changed = 0, hold = !include && present("HOLD"); /* INCLUDE has no /HOLD */
+    unsigned int st;
+    time_t now = time(NULL);
+    size_t i;
+
+    while (n < 16 && value("PRODUCT", names[n], sizeof names[n]))
+        n++;
+    for (m = 0; m < n; m++)
+        if (!vu_excl_name_ok(names[m]))
+            return msg(VU__KIT, 2, names[m], "is not a product name");
+    if ((st = excl_load(&l)) != 0)
+        return st;
+    if (n == 0) {
+        if (l.n)
+            printf("%-24s %-9s %-12s %s\n", "Product", "", "Since", "By");
+        for (i = 0; i < l.n; i++)
+            printf("%-24s %-9s %-12s %s\n", l.x[i].name,
+                   l.x[i].how == VU_X_HOLD ? "held" : "excluded", l.x[i].when, l.x[i].who);
+        st = msg_ns(VU__EXCLUSIONS, (unsigned int)l.n, excl_path());
+        vu_excl_free(&l);
+        return st;
+    }
+    strftime(when, sizeof when, "%d-%b-%Y", localtime(&now));
+    for (m = 0; m < n && !st; m++) {
+        int rc;
+        if (include) {
+            const vu_excl *x;
+            rc = vu_excl_remove(&l, names[m]);
+            if (rc)
+                printf("  %s: offered again\n", names[m]);
+            else if ((x = vu_excl_find(&l, names[m])) != NULL)
+                printf("  %s: not on the list itself; %s is (VUPDATE INCLUDE %s)\n", names[m],
+                       x->name, x->name);
+            else
+                printf("  %s: was not excluded\n", names[m]);
+        } else {
+            rc = vu_excl_set(&l, names[m], hold ? VU_X_HOLD : VU_X_EXCLUDE, when,
+                             who && *who ? who : "?");
+            if (rc < 0)
+                st = msg(VU__FAILED, 1, "out of memory", 0);
+            else
+                printf("  %s: %s%s\n", names[m], rc == 0 ? "already " : "",
+                       hold ? "held at its installed version" : "excluded");
+        }
+        if (rc > 0)
+            snprintf(text[changed++], sizeof text[0], "VUPDATE %s %s%s",
+                     include ? "INCLUDE" : "EXCLUDE", names[m], !include && hold ? " /HOLD" : "");
+    }
+    /* Logged once saved (D30). */
+    if (!st && changed && (st = excl_save(&l)) == 0)
+        for (m = 0; m < changed; m++)
+            log_change(text[m]);
+    if (!st)
+        st = msg_ns(VU__EXCLUSIONS, (unsigned int)l.n, excl_path());
+    vu_excl_free(&l);
+    return st;
+}
+
 /* ---------- HELP ---------- */
 
 /* The help library VUPDATE$ROOT:[HELP]VUPDATE.HLB (src/plat/vms/vupdate.hlp),
@@ -1658,7 +1900,7 @@ int main(void)
 {
     char action[32];
     if (!value("ACTION", action, sizeof action))
-        return (int)msg(VU__FAILED, 1, "no action given (LOGIN, LOGOUT, CHECK, SHOW, UPGRADE, HELP, VERSION)", 0);
+        return (int)msg(VU__FAILED, 1, "no action given (LOGIN, LOGOUT, CHECK, SHOW, UPGRADE, EXCLUDE, INCLUDE, HELP, VERSION)", 0);
     if (strncmp(action, "LOGI", 4) == 0)
         return (int)do_login();
     if (strncmp(action, "LOGO", 4) == 0)
@@ -1669,6 +1911,10 @@ int main(void)
         return (int)do_show();
     if (strncmp(action, "UPGR", 4) == 0)
         return (int)do_upgrade();
+    if (strncmp(action, "EXCL", 4) == 0)
+        return (int)do_exclude(0);
+    if (strncmp(action, "INCL", 4) == 0)
+        return (int)do_exclude(1);
     if (strncmp(action, "HELP", 4) == 0)
         return (int)do_help();
     if (strncmp(action, "VERS", 4) == 0) {

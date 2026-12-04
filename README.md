@@ -18,6 +18,8 @@ $ VUPDATE CHECK                         ! what is new (/SECURITY, /ALL, /OUTPUT=
 $ VUPDATE SHOW OPENSSH                  ! a kit's files, prerequisites and notes
 $ VUPDATE UPGRADE/PATCHES/NOREBOOT      ! every patch that needs no reboot
 $ VUPDATE UPGRADE OPENSSH               ! one product
+$ VUPDATE UPGRADE/ALL/DRY_RUN           ! what it would do, with the PCSI commands
+$ VUPDATE EXCLUDE OPENSSH               ! never offer it here (/HOLD: no updates)
 $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START   ! a nightly check (never installs)
 $ VUPDATE HELP
 ```
@@ -37,6 +39,9 @@ not supported by VSI; the portal's interface is undocumented and may change.
 - Adds prerequisites from the portal *and* from each kit's release notes (the portal's lists are
   incomplete), skipping those for other OpenVMS versions; orders them; downloads; checks MD5;
   unpacks ZIP and self-extracting kits itself; installs with `/OPTIONS=SIGNED_KIT` and recovery data.
+- `UPGRADE/DRY_RUN` prints the `PRODUCT INSTALL` commands without running them; `VUPDATE EXCLUDE`
+  keeps products (or, with `/HOLD`, their updates) away from routine runs; installs and exclusion
+  changes are appended to a change log, `VUPDATE$ROOT:[DATA]VUPDATE.LOG`.
 - A failed kit is kept and retried once at the end; reboot kits are installed together and listed
   for one reboot. OpenVMS upgrades are reported, never installed.
 

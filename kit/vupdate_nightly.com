@@ -80,6 +80,8 @@ $ read/end=rdone r line
 $ if f$locate("VUPDATE CHECK on", line) .eq. 0 then goto rloop
 $ if f$locate("VSI catalogue:", line) .eq. 0 then goto rloop
 $ if f$locate("/ALL also lists", line) .lt. f$length(line) then goto rloop
+$! Excluded findings come last and don't count as changes (D29).
+$ if f$locate("Excluded on this node", line) .eq. 0 then goto rdone
 $ write f line
 $ if f$extract(0, 2, line) .eqs. "  " then nupd = nupd + 1
 $ if f$locate("security", line) .lt. f$length(line) then nsec = nsec + 1
