@@ -194,3 +194,7 @@ AXPBOX (V8.4-2L2, batch): EXCLUDE CURL, SYS/HOLD, CHECK and UPGRADE/ALL/DRY_RUN 
 VUPDATE$TEST_RECOVERY_FILE the dry run printed the D25 warning (RMSDEF, MISC) and asked nothing.
 Not run: a real install with the log (installs are the user's), the nightly job reading up to
 the Excluded heading, a prerequisite blocked by an exclusion (no such case in either catalogue).
+0.2.0 kits (2026-12-04) installed over 0.1.2 on both nodes, no recovery data (x86 interactive,
+AXPBOX in batch): VUPDATE VERSION 0.2.0, the sign-in kept, CHECK, EXCLUDE (empty list) and
+UPGRADE/ALL/DRY_RUN working from the installed kit; each node's VUPDATE_NIGHTLY job stayed queued
+on [DATA]VUPDATE_NIGHTLY_JOB.COM, the first upgrade from 0.1.2 (D27). Its next 02:00 run not yet seen.
