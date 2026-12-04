@@ -243,3 +243,6 @@ kit's text template, README.VMS and the help. A bare `UPGRADE` (or `UPGRADE/DRY_
 `CONFLICT ... \NOP2\` from the CLD's disallow; the check moved into vupdate.c, as did EXCLUDE/HOLD
 without products. Dev tree, x86 and AXPBOX (batch): both now give %VUPDATE-E-FAILED with what to
 give; UPGRADE/PATCHES/DRY_RUN unchanged.
+0.3.1 kits (2026-12-04) installed over 0.3.0 on both nodes, no recovery data (x86 interactive,
+AXPBOX batch): the post-install text shows the re-run-setup note; from the installed kit, VERSION
+0.3.1, the bare UPGRADE message, CHECK, EXCLUDE and UPGRADE/ALL/DRY_RUN; nightly jobs still queued.
