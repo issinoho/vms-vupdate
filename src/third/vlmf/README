@@ -1,0 +1,4 @@
+From vms-vlmf (https://github.com/issinoho/vms-vlmf), src/core at commit 8f8f212, unmodified:
+vl_lic.c/.h (LMF listings, PAK reading), vl_util.c/.h, vl_types.h. MIT (LICENSE). VUPDATE uses
+vl_parse_list, vl_parse_show, vl_lic_term_days, vl_pak_import and vl_parse_date (D31).
+Update by copying again from vms-vlmf; don't edit here.
