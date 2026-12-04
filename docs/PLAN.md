@@ -88,6 +88,25 @@ Like SSHLOGS in vms-dcl-tools.
      overrides that, and warns when a needed prerequisite is excluded instead of installing it. A
      VUPDATE command to add and remove entries, or an edited text file: to decide. The matching
      belongs in src/core (the plan takes the list as strings).
+   - **Command log**: as in vms-vlmf (its D5), each `PRODUCT INSTALL` and its outcome is appended
+     to a log file, so a run can be reviewed afterwards.
+6. **Planned** (2026-12-04): licence checks, all read-only, using vms-vlmf's LMF parsing
+   (`src/core/vl_lic.c`: `vl_parse_list`, `vl_parse_show`, `vl_lic_term_days`, `vl_pak_import`).
+   VUPDATE never registers, modifies or loads a licence: changes stay in VLMF.
+   - Probes first: (a) how LMF compares a PAK's Version and Release date with a product's version
+     and release date, on a scratch database, so the coverage check reflects what LMF actually does;
+     (b) what a portal licence bundle (type D, e.g. AMBASSADOR_27_X86) holds once downloaded:
+     PCSI kit, a ZIP of PAK files, or something else; (c) VLMF's parser on Alpha's
+     `LICENSE LIST/FULL` (VLMF targets x86 and IA64).
+   - **Pre-install licence check**: before UPGRADE installs a layered product, warn when its PAK
+     is missing, disabled, expiring within 30 days or, per probe (a), doesn't cover the new
+     version. A warning, not a refusal; listed with the kits before the confirmation question.
+   - **Licence status in CHECK and the nightly job**: licences expiring within 30 days, and portal
+     licence bundles newer than those registered (AMBASSADOR_27 when 26 is loaded).
+   - **Licence bundles handed to VLMF**: `UPGRADE <bundle> /DOWNLOAD_ONLY` fetches and unpacks it
+     and says to register its PAKs with VLMF (GOLD A reads PAKs from a file); per probe (b).
+   - Open: copy `vl_lic.c` into VUPDATE with its origin noted (as cJSON, D12), or start a shared
+     family core library. Copying is simpler; the copies would drift.
 Not planned: IA64.
 
 ## Open questions / risks
