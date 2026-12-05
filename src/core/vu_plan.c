@@ -1,5 +1,6 @@
 /* vu_plan.c - see vu_plan.h. */
 #include "vu_plan.h"
+#include "vu_family.h"
 #include "vu_ver.h"
 
 #include <ctype.h>
@@ -274,6 +275,29 @@ int vu_plan_build(const vu_inventory *inv, const vu_catalog *cat, const char *os
             return rc;
     }
 
+    if (pl->n > 1)
+        qsort(pl->f, pl->n, sizeof *pl->f, cmp_find);
+    return 0;
+}
+
+int vu_plan_add_family(const vu_inventory *inv, const vu_catalog *fam, int arch, int opts,
+                       vu_plan *pl)
+{
+    size_t i;
+    int rc;
+    for (i = 0; i < inv->n; i++) {
+        const vu_product *p = &inv->p[i];
+        const vu_entry *e;
+        if (p->kit == VU_KIT_PATCH || !ieq(p->producer, VU_FAMILY_PRODUCER))
+            continue;
+        /* Family rows carry no minos: any OpenVMS version of the architecture. */
+        e = newest(fam, p->name, "G", "", arch, opts, p->ver);
+        if (!e)
+            continue;
+        rc = push(pl, vu_ver_cmp(e->ver, p->ver) > 0 ? VU_F_UPDATE : VU_F_CURRENT, p, e);
+        if (rc)
+            return rc;
+    }
     if (pl->n > 1)
         qsort(pl->f, pl->n, sizeof *pl->f, cmp_find);
     return 0;

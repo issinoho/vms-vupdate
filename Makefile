@@ -4,7 +4,7 @@ CFLAGS = -std=c99 -pedantic -Wall -Wextra -Werror -g -Isrc/core -Isrc/third/cjso
 # cJSON is third-party: built without -Werror/-pedantic, as upstream intends.
 CJSON_CFLAGS = -std=c99 -g -Isrc/third/cjson
 CORE = src/core/vu_ver.c src/core/vu_pcsi.c src/core/vu_cat.c src/core/vu_plan.c \
-       src/core/vu_auth.c src/core/vu_report.c src/core/vu_excl.c src/core/vu_lic.c \
+       src/core/vu_auth.c src/core/vu_report.c src/core/vu_excl.c src/core/vu_lic.c src/core/vu_family.c \
        src/third/vlmf/vl_lic.c src/third/vlmf/vl_util.c
 HDRS = $(wildcard src/core/*.h src/third/cjson/*.h src/third/vlmf/*.h)
 

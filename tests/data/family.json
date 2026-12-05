@@ -1,0 +1,81 @@
+{
+  "generated": "2026-12-04T22:00:22Z",
+  "releases": {
+    "vms-grep": [
+      {
+        "tag_name": "v3.12-vms4",
+        "name": "GNU grep 3.12 for OpenVMS (vms4)",
+        "published_at": "2026-11-14T10:00:00Z",
+        "html_url": "https://github.com/issinoho/vms-grep/releases/tag/v3.12-vms4",
+        "assets": [
+          {"name": "ISSINOHO-AXPVMS-GREP-V0312-4-1.PCSI", "size": 1500160,
+           "browser_download_url": "https://github.com/issinoho/vms-grep/releases/download/v3.12-vms4/ISSINOHO-AXPVMS-GREP-V0312-4-1.PCSI"},
+          {"name": "SHA256SUMS", "size": 100,
+           "browser_download_url": "https://github.com/issinoho/vms-grep/releases/download/v3.12-vms4/SHA256SUMS"}
+        ]
+      },
+      {
+        "tag_name": "v3.12-vms3",
+        "name": "GNU grep 3.12 for OpenVMS (vms3)",
+        "published_at": "2026-10-03T13:53:05Z",
+        "html_url": "https://github.com/issinoho/vms-grep/releases/tag/v3.12-vms3",
+        "assets": [
+          {"name": "ISSINOHO-I64VMS-GREP-V0312-3-1.PCSI", "size": 1671168,
+           "browser_download_url": "https://github.com/issinoho/vms-grep/releases/download/v3.12-vms3/ISSINOHO-I64VMS-GREP-V0312-3-1.PCSI"},
+          {"name": "ISSINOHO-X86VMS-GREP-V0312-3-1.PCSI", "size": 1368064,
+           "browser_download_url": "https://github.com/issinoho/vms-grep/releases/download/v3.12-vms3/ISSINOHO-X86VMS-GREP-V0312-3-1.PCSI"},
+          {"name": "SHA256SUMS", "size": 204,
+           "browser_download_url": "https://github.com/issinoho/vms-grep/releases/download/v3.12-vms3/SHA256SUMS"}
+        ]
+      }
+    ],
+    "vms-awk": [
+      {
+        "tag_name": "v5.4.2-vms1",
+        "name": "GNU awk (gawk) 5.4.2 for OpenVMS (vms1)",
+        "published_at": "2026-11-27T09:00:00Z",
+        "html_url": "https://github.com/issinoho/vms-awk/releases/tag/v5.4.2-vms1",
+        "assets": [
+          {"name": "ISSINOHO-AXPVMS-GAWK-V0504-2E1-1.PCSI", "size": 3000000,
+           "browser_download_url": "https://github.com/issinoho/vms-awk/releases/download/v5.4.2-vms1/ISSINOHO-AXPVMS-GAWK-V0504-2E1-1.PCSI"},
+          {"name": "ISSINOHO-X86VMS-GAWK-V0504-2E1-1.PCSI", "size": 3000000,
+           "browser_download_url": "https://github.com/issinoho/vms-awk/releases/download/v5.4.2-vms1/ISSINOHO-X86VMS-GAWK-V0504-2E1-1.PCSI"},
+          {"name": "SHA256SUMS", "size": 300,
+           "browser_download_url": "https://github.com/issinoho/vms-awk/releases/download/v5.4.2-vms1/SHA256SUMS"}
+        ]
+      }
+    ],
+    "vms-vtop": [
+      {
+        "tag_name": "v0.2.0",
+        "name": "vtop 0.2.0 for OpenVMS",
+        "published_at": "2026-11-30T09:00:00Z",
+        "html_url": "https://github.com/issinoho/vms-vtop/releases/tag/v0.2.0",
+        "assets": [
+          {"name": "ISSINOHO-X86VMS-VTOP-T0002-0-1.PCSI", "size": 800000,
+           "browser_download_url": "https://github.com/issinoho/vms-vtop/releases/download/v0.2.0/ISSINOHO-X86VMS-VTOP-T0002-0-1.PCSI"},
+          {"name": "SHA256SUMS", "size": 100,
+           "browser_download_url": "https://github.com/issinoho/vms-vtop/releases/download/v0.2.0/SHA256SUMS"}
+        ]
+      }
+    ],
+    "vms-evil": [
+      {
+        "tag_name": "v1",
+        "name": "assets that must be ignored",
+        "published_at": "2026-11-30T09:00:00Z",
+        "html_url": "https://github.com/issinoho/vms-evil/releases/tag/v1",
+        "assets": [
+          {"name": "ISSINOHO-X86VMS-SED-V0499-0-1.PCSI", "size": 1,
+           "browser_download_url": "https://example.com/issinoho/vms-evil/releases/download/v1/x.PCSI"},
+          {"name": "ISSINOHO-X86VMS-TAR-V0199-0-1.PCSI", "size": 1,
+           "browser_download_url": "https://github.com/issinoho/vms-grep/releases/download/v1/ISSINOHO-X86VMS-TAR-V0199-0-1.PCSI"},
+          {"name": "OTHER-X86VMS-M4-V0199-0-1.PCSI", "size": 1,
+           "browser_download_url": "https://github.com/issinoho/vms-evil/releases/download/v1/OTHER-X86VMS-M4-V0199-0-1.PCSI"},
+          {"name": "ISSINOHO-X86VMS-BAD[NAME-V0199-0-1.PCSI", "size": 1,
+           "browser_download_url": "https://github.com/issinoho/vms-evil/releases/download/v1/x.PCSI"}
+        ]
+      }
+    ]
+  }
+}

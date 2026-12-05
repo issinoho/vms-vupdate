@@ -62,10 +62,13 @@ int vu_excl_blocks(const vu_excl_list *l, const vu_entry *e);
 size_t vu_plan_exclude(vu_plan *pl, const vu_excl_list *l);
 
 /* "PRODUCT INSTALL <product> /PRODUCER=.. /BASE_SYSTEM=.. /SOURCE=<source>
- * [/SAVE_RECOVERY_DATA] /OPTIONS=(SIGNED_KIT,NOCONFIRM)" (D18). Returns 0, -1 when
- * it doesn't fit in buf. */
+ * [/SAVE_RECOVERY_DATA] /OPTIONS=(SIGNED_KIT,NOCONFIRM)" (D18). flags: VU_IC_PATCH
+ * adds /SAVE_RECOVERY_DATA; VU_IC_UNSIGNED leaves SIGNED_KIT out, for family kits,
+ * which carry no VSI signature (D32). Returns 0, -1 when it doesn't fit in buf. */
+#define VU_IC_PATCH 1
+#define VU_IC_UNSIGNED 2
 int vu_install_command(const char *product, const char *producer, const char *base,
-                       const char *source, int patch, char *buf, size_t sz);
+                       const char *source, int flags, char *buf, size_t sz);
 
 /* Producer and base system to expect in catalogue kit e's PCSI file name, before it
  * is downloaded (D28): the producer the portal name starts with, else the installed

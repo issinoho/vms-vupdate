@@ -37,7 +37,7 @@ $ close opt
 $ cjflags = "/STANDARD=RELAXED" + base + "/WARNINGS=DISABLE=ALL"
 $ cc'cjflags'/object=[.build]cjson.obj [.src.third.cjson]cjson.c
 $ if $severity .ne. 1 then goto failed
-$ core = "vu_ver,vu_pcsi,vu_cat,vu_plan,vu_auth,vu_report,vu_excl,vu_lic"
+$ core = "vu_ver,vu_pcsi,vu_cat,vu_plan,vu_auth,vu_report,vu_excl,vu_lic,vu_family"
 $ library/create/object [.build]vucore.olb
 $ library/insert [.build]vucore.olb [.build]cjson.obj
 $! vms-vlmf's LMF and PAK code (D31): C99 and warning-free, so built as our own.

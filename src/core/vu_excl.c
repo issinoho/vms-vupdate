@@ -229,12 +229,14 @@ size_t vu_plan_exclude(vu_plan *pl, const vu_excl_list *l)
 }
 
 int vu_install_command(const char *product, const char *producer, const char *base,
-                       const char *source, int patch, char *buf, size_t sz)
+                       const char *source, int flags, char *buf, size_t sz)
 {
     int n = snprintf(buf, sz,
                      "PRODUCT INSTALL %s /PRODUCER=%s /BASE_SYSTEM=%s /SOURCE=%s%s "
-                     "/OPTIONS=(SIGNED_KIT,NOCONFIRM)",
-                     product, producer, base, source, patch ? " /SAVE_RECOVERY_DATA" : "");
+                     "/OPTIONS=(%sNOCONFIRM)",
+                     product, producer, base, source,
+                     (flags & VU_IC_PATCH) ? " /SAVE_RECOVERY_DATA" : "",
+                     (flags & VU_IC_UNSIGNED) ? "" : "SIGNED_KIT,");
     return n < 0 || (size_t)n >= sz ? -1 : 0;
 }
 
@@ -249,7 +251,7 @@ static void copy(char *dst, const char *src, size_t len, size_t sz)
 int vu_entry_kit_expect(const vu_entry *e, const vu_product *installed, int arch,
                         char *producer, size_t prodsz, char *base, size_t basesz)
 {
-    static const char *const vend[] = {"VSI", "HP", "HPE", "DEC", "CPQ", NULL};
+    static const char *const vend[] = {"VSI", "HP", "HPE", "DEC", "CPQ", "ISSINOHO", NULL};
     static const char *const bases[] = {"X86VMS", "I64VMS", "AXPVMS", NULL};
     const char *s = e->kitname, *d;
     int got_prod = 0, got_base = 0, i;

@@ -4,6 +4,7 @@
 #include "vu_auth.h"
 #include "vu_cat.h"
 #include "vu_excl.h"
+#include "vu_family.h"
 #include "vu_lic.h"
 #include "vl_util.h"
 #include "vu_pcsi.h"
@@ -722,6 +723,93 @@ static void test_excl(void)
     CHECK_STR(buf, "PRODUCT INSTALL VMS842L2A_SYS /PRODUCER=VSI /BASE_SYSTEM=AXPVMS "
                    "/SOURCE=VUPDATE$ROOT:[KITS.X] /SAVE_RECOVERY_DATA /OPTIONS=(SIGNED_KIT,NOCONFIRM)");
     CHECK(vu_install_command("C", "VSI", "X86VMS", "D:[K]", 0, buf, 20) == -1);
+    CHECK(vu_install_command("GREP", "ISSINOHO", "X86VMS", "D:[K]", VU_IC_UNSIGNED, buf,
+                             sizeof buf) == 0);
+    CHECK_STR(buf, "PRODUCT INSTALL GREP /PRODUCER=ISSINOHO /BASE_SYSTEM=X86VMS /SOURCE=D:[K] "
+                   "/OPTIONS=(NOCONFIRM)");
+    strcpy(e.kitname, "ISSINOHO-X86VMS-GREP-V0312-3-1");
+    CHECK(vu_entry_kit_expect(&e, NULL, VU_ARCH_X86, prod, sizeof prod, base, sizeof base) == 1);
+    CHECK_STR(prod, "ISSINOHO");
+    CHECK_STR(base, "X86VMS");
+}
+
+/* The ISSINOHO family feed (D32), on a synthetic feed and the saved inventories. */
+static void test_family(void)
+{
+    vu_family fam;
+    vu_inventory inv;
+    vu_plan pl;
+    char err[200], hex[65];
+    char *json = need("tests/data/family.json"), *pss = need("tests/data/pss_x86.txt");
+    const vu_famkit *k;
+    size_t i, nupd = 0, ncur = 0;
+    const char *sums = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789ABCDEF  A.PCSI\n"
+                       "1111111111111111111111111111111111111111111111111111111111111111 *B.PCSI\r\n"
+                       "short  C.PCSI\n";
+    if (!json || !pss)
+        return;
+    CHECK(vu_family_parse(json, VU_ARCH_X86, &fam, err, sizeof err) == 0);
+    /* x86: grep vms3, gawk, vtop; vms-evil's assets are all refused. */
+    CHECK(fam.cat.n == 3);
+    for (i = 0; i < fam.cat.n; i++) {
+        CHECK(fam.cat.e[i].type == VU_T_FAMILY);
+        CHECK(fam.cat.e[i].arch == VU_ARCH_X86);
+        CHECK(strcmp(fam.cat.e[i].product, "SED") != 0 && strcmp(fam.cat.e[i].product, "TAR") != 0);
+    }
+    CHECK_STR(fam.cat.e[0].kitname, "ISSINOHO-X86VMS-GREP-V0312-3-1");
+    CHECK_STR(fam.cat.e[0].product, "GREP");
+    CHECK_STR(fam.cat.e[0].ver, "V3.12-3");
+    CHECK_STR(fam.cat.e[0].release_date, "2026-10-03");
+    k = vu_family_kit(&fam, &fam.cat.e[0]);
+    CHECK(k != NULL);
+    if (k) {
+        CHECK_STR(k->repo, "vms-grep");
+        CHECK_STR(k->tag, "v3.12-vms3");
+        CHECK_STR(k->file, "ISSINOHO-X86VMS-GREP-V0312-3-1.PCSI");
+        CHECK_STR(k->sums_url, "https://github.com/issinoho/vms-grep/releases/download/v3.12-vms3/SHA256SUMS");
+        CHECK(k->size == 1368064);
+    }
+
+    CHECK(vu_pcsi_parse(pss, &inv) == 0);
+    CHECK(vu_family_installed(&inv) > 30);
+    memset(&pl, 0, sizeof pl);
+    CHECK(vu_plan_add_family(&inv, &fam.cat, VU_ARCH_X86, 0, &pl) == 0);
+    for (i = 0; i < pl.n; i++) {
+        const vu_finding *f = &pl.f[i];
+        if (f->kind == VU_F_UPDATE) {
+            nupd++;
+            /* GAWK V5.4-1E1 -> V5.4-2E1; VTOP T0.1-0 -> T0.2-0 (field test kept). */
+            CHECK(strcmp(f->installed->name, "GAWK") == 0 || strcmp(f->installed->name, "VTOP") == 0);
+        } else if (f->kind == VU_F_CURRENT) {
+            ncur++;
+            CHECK_STR(f->installed->name, "GREP"); /* V3.12-3 installed */
+        }
+    }
+    CHECK(nupd == 2 && ncur == 1 && pl.n == 3);
+    vu_plan_free(&pl);
+    vu_inventory_free(&inv);
+    vu_family_free(&fam);
+
+    /* Alpha: grep vms4 and gawk. */
+    CHECK(vu_family_parse(json, VU_ARCH_AXP, &fam, err, sizeof err) == 0);
+    CHECK(fam.cat.n == 2);
+    vu_family_free(&fam);
+
+    /* A changed shape is an error, never guessed at. */
+    CHECK(vu_family_parse("{\"releases\":{\"vms-grep\":{\"tag_name\":\"v1\"}}}", VU_ARCH_X86,
+                          &fam, err, sizeof err) == -1);
+    CHECK(strstr(err, "vms-grep") != NULL);
+    CHECK(vu_family_parse("[]", VU_ARCH_X86, &fam, err, sizeof err) == -1);
+    CHECK(vu_family_parse("{\"releases\":{\"r\":[{\"tag_name\":\"v1\"}]}}", VU_ARCH_X86, &fam,
+                          err, sizeof err) == -1);
+
+    CHECK(vu_sha256sums_find(sums, "A.PCSI", hex) == 1);
+    CHECK_STR(hex, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+    CHECK(vu_sha256sums_find(sums, "B.PCSI", hex) == 1);
+    CHECK(vu_sha256sums_find(sums, "C.PCSI", hex) == 0);
+    CHECK(vu_sha256sums_find(sums, "A.PCS", hex) == 0);
+    free(json);
+    free(pss);
 }
 
 /* Licence findings (D31), on synthetic LMF and bundle text. */
@@ -815,6 +903,7 @@ int main(void)
     test_recovery();
     test_excl();
     test_lic();
+    test_family();
     test_real();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? EXIT_FAILURE : EXIT_SUCCESS;
