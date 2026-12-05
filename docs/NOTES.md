@@ -263,3 +263,12 @@ AXPBOX (batch): TEST-OK, image built, CHECK/ISSINOHO/ALL: 44 rows for AXP, its 8
 current, VSI results as before. Not run: a real PRODUCT INSTALL of a family kit, the nightly job
 with START ISSINOHO, a node with no ISSINOHO product (the check is one line, vu_family_installed,
 unit-tested).
+A real install (2026-12-05, x86, dev tree, user's go-ahead): UPGRADE VTOP/ISSINOHO/NOCONFIRM
+downloaded and checked the kit and PCSI installed ISSINOHO X86VMS VTOP T0.1-1 over T0.1-0 (status 1,
+the kit's own post-install text shown); the change log has the command and its status, the kit
+directory was deleted, CHECK/ISSINOHO no longer lists VTOP.
+0.4.0 kits (2026-12-05) installed over 0.3.1 on both nodes, no recovery data (x86 interactive,
+AXPBOX batch): VERSION 0.4.0, CHECK, EXCLUDE, the bare UPGRADE message (now naming /ISSINOHO),
+UPGRADE/ALL/DRY_RUN; from the installed kit, CHECK/ISSINOHO (x86: GAWK, ZLIB, ZSTD; AXPBOX: all
+current), UPGRADE/ISSINOHO/DRY_RUN (x86: the 3 without SIGNED_KIT; AXPBOX: nothing to upgrade) and
+HELP CHECK /ISSINOHO; nightly jobs still queued on their job files.
