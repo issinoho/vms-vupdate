@@ -7,10 +7,13 @@
  *   cache        VUPDATE$ROOT:[CACHE]  catalogue 1 h, package details 24 h
  *   exclusions   VUPDATE$EXCLUSIONS,  else VUPDATE$ROOT:[DATA]EXCLUSIONS.DAT (D29)
  *   change log   VUPDATE$LOG,         else VUPDATE$ROOT:[DATA]VUPDATE.LOG (D30)
+ *   family feed  VUPDATE$FAMILY_URL,  else https://openvms.issinoho.com/releases.json,
+ *                cached 1 h in VUPDATE$ROOT:[CACHE]FAMILY.JSON (/ISSINOHO, D32)
  *   proxy        VUPDATE$PROXY (a URL), when defined */
 #include "vu_auth.h"
 #include "vu_cat.h"
 #include "vu_excl.h"
+#include "vu_family.h"
 #include "vu_http.h"
 #include "vu_kit.h"
 #include "vu_lic.h"
@@ -81,8 +84,13 @@ FILE *fdopen(int fd, const char *mode);
 #define VU__EXCLUSIONS VU_MSG(27, STS$K_SUCCESS)
 #define VU__BADEXCL VU_MSG(28, STS$K_ERROR)
 #define VU__EXCLUDED VU_MSG(29, STS$K_ERROR)
+#define VU__FAMILY VU_MSG(30, STS$K_WARNING)
+#define VU__SHA256 VU_MSG(31, STS$K_ERROR)
 
 #define CAT_MAX_AGE 3600
+#define FAMILY_MAX_AGE 3600
+#define FAMILY_URL "https://openvms.issinoho.com/releases.json"
+#define FAMILY_CACHE "VUPDATE$ROOT:[CACHE]FAMILY.JSON"
 #define DETAIL_MAX_AGE 86400
 #define BUNDLE_MAX_AGE (7L * 86400) /* licence bundle summaries (D31) */
 
@@ -573,18 +581,25 @@ typedef struct {
     vu_catalog cat;
     vu_plan pl;
     vu_excl_list excl;
+    vu_family fam; /* /ISSINOHO: the family feed's kits for this architecture (D32) */
     int *flags; /* VU_FL_* per finding */
     char arch_name[32], node[32], os[32];
     const char *arch;
     int archbit, opts, refresh;
-    long cat_age;
+    long cat_age, fam_age;
     int have_inv, have_cat, have_plan, http;
+    int family;     /* /ISSINOHO given */
+    int have_fam;   /* the feed was read (only when an ISSINOHO product is installed) */
+    int no_vsi;     /* /ISSINOHO without VSI credentials: the VSI catalogue is skipped */
+    char fam_err[200]; /* why the feed couldn't be read, for the report */
 } ctx_t;
 
 static void ctx_close(ctx_t *c)
 {
     free(c->flags);
     vu_excl_free(&c->excl);
+    if (c->have_fam)
+        vu_family_free(&c->fam);
     if (c->have_plan)
         vu_plan_free(&c->pl);
     if (c->have_cat)
@@ -637,6 +652,45 @@ static unsigned int get_detail(ctx_t *c, long num, vu_detail *d)
     return 0;
 }
 
+/* The family feed (D32), through its 1 h cache: GitHub releases of the ISSINOHO
+ * ports, as the family site publishes them. No credentials. On failure c->fam_err
+ * says why and the run goes on without the family: a VSI check is never lost to it. */
+static void family_open(ctx_t *c)
+{
+    const char *url = path_of("VUPDATE$FAMILY_URL", FAMILY_URL);
+    char *json = NULL, err[200];
+    int rc;
+    c->fam_age = c->refresh ? -1 : age_of(FAMILY_CACHE);
+    if (c->fam_age < 0 || c->fam_age >= FAMILY_MAX_AGE || !(json = slurp(FAMILY_CACHE, 8L << 20))) {
+        vu_resp r;
+        c->fam_age = -1;
+        if (vu_http_request("GET", url, NULL, NULL, 8L << 20, &r) != 0) {
+            snprintf(c->fam_err, sizeof c->fam_err, "%s: %s", url, r.err);
+            return;
+        }
+        if (r.status != 200) {
+            snprintf(c->fam_err, sizeof c->fam_err, "%s: HTTP %ld", url, r.status);
+            vu_resp_free(&r);
+            return;
+        }
+        json = r.data; /* not cached until it parses */
+        r.data = NULL;
+        rc = vu_family_parse(json, c->archbit, &c->fam, err, sizeof err);
+        if (rc == 0 && write_file(FAMILY_CACHE, json) == 0)
+            purge(FAMILY_CACHE);
+    } else {
+        rc = vu_family_parse(json, c->archbit, &c->fam, err, sizeof err);
+        if (rc != 0)
+            remove(FAMILY_CACHE);
+    }
+    free(json);
+    if (rc != 0) {
+        snprintf(c->fam_err, sizeof c->fam_err, "%s", rc == -2 ? "out of memory" : err);
+        return;
+    }
+    c->have_fam = 1;
+}
+
 /* Inventory, catalogue (minos merged, D7), plan and flags. 0 or a message value. */
 static unsigned int ctx_open(ctx_t *c)
 {
@@ -669,15 +723,32 @@ static unsigned int ctx_open(ctx_t *c)
     if (http_start() != 0)
         return msg(VU__FAILED, 1, "cannot initialise libcurl", 0);
     c->http = 1;
+    /* /ISSINOHO matters only with an ISSINOHO product installed; otherwise it does
+     * nothing at all: no fetch, no report lines (D32). */
+    if (c->family && !vu_family_installed(&c->inv))
+        c->family = 0;
     snprintf(cpath, sizeof cpath, "VUPDATE$ROOT:[CACHE]CATALOG_%s.JSON", c->arch);
-    rc = cached(&c->s, cpath, CAT_MAX_AGE, c->refresh, fetch_cat, c->arch, &json, &c->cat_age);
-    if (rc != VU_OK)
-        return portal_msg(rc, c->s.err);
-    rc = vu_catalog_parse(json, &c->cat, err, sizeof err);
-    free(json);
-    if (rc != 0) {
-        remove(cpath);
-        return rc == -3 ? msg(VU__PORTAL, 1, err, 0) : msg(VU__BADREPLY, 1, "catalogue", 0);
+    /* A family-only node, never signed in to VSI: the family is still checked. */
+    {
+        struct stat sb;
+        long a = age_of(cpath);
+        if (c->family && stat(store_path(), &sb) != 0 && (c->refresh || a < 0 || a >= CAT_MAX_AGE))
+            c->no_vsi = 1;
+    }
+    if (c->no_vsi) {
+        c->cat.e = NULL;
+        c->cat.n = 0;
+        c->cat_age = -1;
+    } else {
+        rc = cached(&c->s, cpath, CAT_MAX_AGE, c->refresh, fetch_cat, c->arch, &json, &c->cat_age);
+        if (rc != VU_OK)
+            return portal_msg(rc, c->s.err);
+        rc = vu_catalog_parse(json, &c->cat, err, sizeof err);
+        free(json);
+        if (rc != 0) {
+            remove(cpath);
+            return rc == -3 ? msg(VU__PORTAL, 1, err, 0) : msg(VU__BADREPLY, 1, "catalogue", 0);
+        }
     }
     c->have_cat = 1;
 
@@ -694,6 +765,13 @@ static unsigned int ctx_open(ctx_t *c)
     if (vu_plan_build(&c->inv, &c->cat, c->os, c->archbit, c->opts, &c->pl) != 0)
         return msg(VU__FAILED, 1, "out of memory", 0);
     c->have_plan = 1;
+    if (c->family) {
+        family_open(c);
+        if (!c->have_fam)
+            msg(VU__FAMILY, 1, c->fam_err, 0);
+        else if (vu_plan_add_family(&c->inv, &c->fam.cat, c->archbit, c->opts, &c->pl) != 0)
+            return msg(VU__FAILED, 1, "out of memory", 0);
+    }
     c->flags = (int *)calloc(c->pl.n ? c->pl.n : 1, sizeof *c->flags);
     if (!c->flags)
         return msg(VU__FAILED, 1, "out of memory", 0);
@@ -701,7 +779,7 @@ static unsigned int ctx_open(ctx_t *c)
     for (i = 0; i < c->pl.n; i++) {
         const vu_finding *f = &c->pl.f[i];
         static vu_detail d;
-        if (!f->entry || !vu_finding_actionable(f->kind))
+        if (!f->entry || !vu_finding_actionable(f->kind) || f->entry->type == VU_T_FAMILY)
             continue;
         if (f->kind == VU_F_PATCH) {
             if ((st = get_detail(c, f->entry->package_number, &d)) != 0)
@@ -722,6 +800,7 @@ static void ctx_options(ctx_t *c)
 {
     memset(c, 0, sizeof *c); /* the session signs in on the first portal request */
     c->refresh = present("REFRESH");
+    c->family = present("ISSINOHO");
     if (present("FIELD_TEST"))
         c->opts |= VU_OPT_FIELD_TEST;
 }
@@ -754,11 +833,21 @@ static unsigned int do_check(void)
     }
     strftime(when, sizeof when, "%d-%b-%Y %H:%M", localtime(&now));
     fprintf(out, "VUPDATE CHECK on %s: OpenVMS %s %s, %s\n", c.node, c.os, c.arch_name, when);
-    if (c.cat_age >= 0)
+    if (c.no_vsi)
+        fprintf(out, "VSI catalogue: not checked (no VUPDATE LOGIN on this node)\n");
+    else if (c.cat_age >= 0)
         fprintf(out, "VSI catalogue: %lu kits (cached %ld min ago; /REFRESH to fetch now)\n",
                 (unsigned long)c.cat.n, c.cat_age / 60);
     else
         fprintf(out, "VSI catalogue: %lu kits (fetched now)\n", (unsigned long)c.cat.n);
+    /* The nightly job skips this line as it does the one above. A feed that failed
+     * is reported as a finding instead, so the nightly job notices. */
+    if (c.have_fam && c.fam_age >= 0)
+        fprintf(out, "ISSINOHO family: %lu kits for %s (cached %ld min ago)\n",
+                (unsigned long)c.fam.cat.n, c.arch, c.fam_age / 60);
+    else if (c.have_fam)
+        fprintf(out, "ISSINOHO family: %lu kits for %s (fetched now)\n", (unsigned long)c.fam.cat.n,
+                c.arch);
     if (only_sec)
         fprintf(out, "Showing security fixes only (/SECURITY).\n");
     for (k = 0; k < sizeof order / sizeof order[0]; k++) {
@@ -766,7 +855,7 @@ static unsigned int do_check(void)
         for (i = 0; i < c.pl.n; i++) {
             const vu_finding *f = &c.pl.f[i];
             if (f->kind != order[k] || (!vu_finding_actionable(f->kind) && !show_all)
-                || f->excluded)
+                || f->excluded || (f->entry && f->entry->type == VU_T_FAMILY))
                 continue;
             if (only_sec && !(c.flags[i] & VU_FL_SECURITY))
                 continue;
@@ -776,6 +865,30 @@ static unsigned int do_check(void)
             }
             vu_report_line(f, c.flags[i], line, sizeof line);
             fprintf(out, "%s\n", line);
+        }
+    }
+    /* The family (D32): its own sections, after VSI's kits. Family kits carry no
+     * security flag, so /SECURITY leaves them out. */
+    if (c.family && !only_sec) {
+        int pass;
+        if (!c.have_fam)
+            fprintf(out, "\n(ISSINOHO family not checked: %s)\n", c.fam_err);
+        for (pass = 0; pass < 2 && c.have_fam; pass++) {
+            int head = 0;
+            if (pass == 1 && !show_all)
+                break;
+            for (i = 0; i < c.pl.n; i++) {
+                const vu_finding *f = &c.pl.f[i];
+                if (!f->entry || f->entry->type != VU_T_FAMILY || f->excluded
+                    || f->kind != (pass ? VU_F_CURRENT : VU_F_UPDATE))
+                    continue;
+                if (!head)
+                    fprintf(out, "\n%s\n", pass ? "ISSINOHO family, up to date"
+                                                 : "Updates from the ISSINOHO family (GitHub)");
+                head = 1;
+                vu_report_line(f, 0, line, sizeof line);
+                fprintf(out, "%s\n", line);
+            }
         }
     }
     /* Licences (D31): read-only, not in the exit status. */
@@ -798,7 +911,8 @@ static unsigned int do_check(void)
         }
     }
     for (i = 0; i < c.pl.n; i++) {
-        if (c.pl.f[i].installed && c.pl.f[i].kind != VU_F_PATCH)
+        if (c.pl.f[i].installed && c.pl.f[i].kind != VU_F_PATCH
+            && !(c.pl.f[i].entry && c.pl.f[i].entry->type == VU_T_FAMILY))
             nvsi++;
         if (vu_finding_actionable(c.pl.f[i].kind) && !c.pl.f[i].excluded
             && (!only_sec || (c.flags[i] & VU_FL_SECURITY)))
@@ -1005,6 +1119,20 @@ static unsigned int add_job(ctx_t *c, const vu_entry *e, int prereq_only)
     memset(j, 0, sizeof *j);
     j->e = e;
     j->prereq_only = prereq_only;
+    if (e->type == VU_T_FAMILY) {
+        /* A family kit has no portal detail: one file, no prerequisites (D32). */
+        const vu_famkit *k = vu_family_kit(&c->fam, e);
+        if (!k)
+            return msg(VU__FAILED, 1, "family kit not found", 0);
+        j->d.entry = *e;
+        j->d.restart_required = 0;
+        j->d.nfiles = 1;
+        strncpy(j->d.files[0].filename, k->file, sizeof j->d.files[0].filename - 1);
+        strncpy(j->d.files[0].save_as, k->file, sizeof j->d.files[0].save_as - 1);
+        j->d.files[0].size = k->size;
+        njobs++;
+        return 0;
+    }
     if ((st = get_detail(c, e->package_number, &j->d)) != 0)
         return st;
     j->reboot = j->d.restart_required == 1;
@@ -1215,6 +1343,86 @@ static unsigned int notes_prereqs(ctx_t *c, job_t *j)
     return 0;
 }
 
+/* A family kit (D32): the release's SHA256SUMS, then the .PCSI from GitHub into
+ * the kit directory, its SHA-256 checked, then given the fixed 8192-byte record
+ * format PCSI needs (as the family's READMEs do by hand). 0 or a message value. */
+static unsigned int fetch_family_job(ctx_t *c, job_t *j)
+{
+    const vu_famkit *k = vu_family_kit(&c->fam, j->e);
+    char path[400], spath[400], want[65], got[65], size[32], cmd[500];
+    char *sums;
+    struct dsc$descriptor_s dc;
+    unsigned int status = 0, st, flags = CLI$M_NOCLISYM | CLI$M_NOKEYPAD;
+    vu_resp r;
+    FILE *out;
+    int rc;
+    if (!k)
+        return msg(VU__FAILED, 1, "family kit not found", 0);
+    if (!k->sums_url[0])
+        return msg(VU__KIT, 2, k->file, "its GitHub release has no SHA256SUMS: not downloaded");
+    snprintf(spath, sizeof spath, "%sSHA256SUMS.TXT", j->dir);
+    if (!(out = fopen(spath, "wb")))
+        return msg(VU__KIT, 2, spath, "cannot create the file");
+    rc = vu_http_download(k->sums_url, NULL, out, &r);
+    fclose(out);
+    if (rc != 0 || r.status != 200) {
+        char why[300];
+        if (rc != 0)
+            snprintf(why, sizeof why, "SHA256SUMS: %s", r.err);
+        else
+            snprintf(why, sizeof why, "SHA256SUMS: HTTP %ld", r.status);
+        free(r.data);
+        remove(spath);
+        return msg(VU__KIT, 2, k->file, why);
+    }
+    free(r.data);
+    sums = slurp(spath, 1L << 20);
+    while (remove(spath) == 0)
+        ;
+    rc = sums && vu_sha256sums_find(sums, k->file, want);
+    free(sums);
+    if (!rc)
+        return msg(VU__KIT, 2, k->file, "not listed in its release's SHA256SUMS: not downloaded");
+
+    snprintf(path, sizeof path, "%s%s", j->dir, k->file);
+    mb((unsigned long)k->size, size, sizeof size);
+    printf("  downloading %s (%s) from GitHub, %s %s ...\n", k->file, size, k->repo, k->tag);
+    fflush(stdout);
+    if (!(out = fopen(path, "wb")))
+        return msg(VU__KIT, 2, path, "cannot create the file");
+    rc = vu_http_download(k->url, NULL, out, &r);
+    if (fclose(out) != 0 && rc == 0) {
+        rc = -1;
+        strcpy(r.err, "cannot write the kit file (disk full?)");
+    }
+    if (rc != 0 || r.status != 200) {
+        char why[300];
+        if (rc != 0)
+            snprintf(why, sizeof why, "download failed: %s", r.err);
+        else
+            snprintf(why, sizeof why, "download failed: HTTP %ld", r.status);
+        free(r.data);
+        remove(path);
+        return msg(VU__KIT, 2, k->file, why);
+    }
+    free(r.data);
+    if (vu_sha256_file(path, got) != 0)
+        return msg(VU__KIT, 2, path, "cannot read back the download");
+    if (strcmp(got, want) != 0) {
+        remove(path);
+        return msg(VU__SHA256, 2, k->file, want);
+    }
+    printf("  SHA-256 %s matches SHA256SUMS\n", got);
+    snprintf(cmd, sizeof cmd, "SET FILE/ATTRIBUTE=(RFM:FIX,LRL:8192,MRS:8192,RAT:NONE) %s", path);
+    dsc(&dc, cmd, strlen(cmd));
+    st = lib$spawn(&dc, 0, 0, &flags, 0, 0, &status, 0, 0, 0, 0, 0, 0);
+    if (!(st & 1) || !(status & 1))
+        return msg(VU__KIT, 2, path, "SET FILE/ATTRIBUTE failed: the kit is kept");
+    strncpy(j->kitfile, k->file, sizeof j->kitfile - 1);
+    printf("  kit: %s%s\n", j->dir, j->kitfile);
+    return 0;
+}
+
 /* Download, verify and unpack one job into its directory. 0 or a message value. */
 static unsigned int fetch_job(ctx_t *c, job_t *j, const char *work)
 {
@@ -1223,6 +1431,8 @@ static unsigned int fetch_job(ctx_t *c, job_t *j, const char *work)
         return msg(VU__KIT, 2, work, "/WORK must be a directory such as DEV:[DIR]");
     if (make_dir(j->dir) != 0)
         return msg(VU__KIT, 2, j->dir, "cannot create the directory");
+    if (j->e->type == VU_T_FAMILY)
+        return fetch_family_job(c, j);
     for (k = 0; k < j->d.nfiles; k++) {
         const vu_file *f = &j->d.files[k];
         char path[400], err[256];
@@ -1317,6 +1527,14 @@ static int is_patch_kit(int type)
     return type == 4 || type == 7; /* patch, mandatory update */
 }
 
+/* vu_install_command's flags for a job: patches keep recovery data; family kits
+ * carry no VSI signature, so no SIGNED_KIT (D32). */
+static int job_ic(const job_t *j)
+{
+    return (j->e->type == VU_T_PATCH ? VU_IC_PATCH : 0)
+           | (j->e->type == VU_T_FAMILY ? VU_IC_UNSIGNED : 0);
+}
+
 static unsigned int install_kit(job_t *j, const char *kitfile)
 {
     char producer[32], base[16], product[64], cmd[600];
@@ -1339,11 +1557,11 @@ static unsigned int install_kit(job_t *j, const char *kitfile)
                                 : "not installed: it would delete patch recovery data "
                                   "(see /DISCARD_RECOVERY_DATA)");
     }
-    /* SIGNED_KIT: PCSI refuses a kit whose VSI signature doesn't validate (D18).
+    /* SIGNED_KIT: PCSI refuses a kit whose VSI signature doesn't validate (D18);
+     * family kits have none and were checked by SHA-256 instead (D32).
      * NOCONFIRM skips only PCSI's "these products?" question: the user has already
      * confirmed VUPDATE's list (or gave /NOCONFIRM). Kit questions are still asked. */
-    if (vu_install_command(product, producer, base, j->dir, j->e->type == VU_T_PATCH, cmd,
-                           sizeof cmd) != 0)
+    if (vu_install_command(product, producer, base, j->dir, job_ic(j), cmd, sizeof cmd) != 0)
         return msg(VU__KIT, 2, kitfile, "the PRODUCT INSTALL command is too long");
     printf("  $ %s\n", cmd);
     fflush(stdout);
@@ -1397,7 +1615,7 @@ static unsigned int dry_run(ctx_t *c, const size_t *order, const char *work, int
                "and shows the exact commands, with any other kits an archive installs first.\n");
     for (i = 0; i < njobs; i++) {
         job_t *j = &jobs[order[i]];
-        int patch = j->e->type == VU_T_PATCH;
+        int patch = job_ic(j);
         printf("\n[%lu/%lu] %s\n", (unsigned long)(i + 1), (unsigned long)njobs, j->e->kitname);
         if (fetch) {
             if (!j->kitfile[0] && fetch_job(c, j, work) != 0) {
@@ -1445,6 +1663,7 @@ static unsigned int do_upgrade(void)
     int reboot_ok = present("REBOOT"); /* /NOREBOOT: skip kits that need a restart */
     int discard = present("DISCARD_RECOVERY_DATA");
     int dry = present("DRY_RUN"); /* D28 */
+    int family = present("ISSINOHO"), family_sel; /* D32 */
     const char *n_items[MAX_JOBS];
     const char *pre_names[MAX_JOBS][VU_MAXPREREQ];
     const char *const *pre_ptr[MAX_JOBS];
@@ -1458,9 +1677,12 @@ static unsigned int do_upgrade(void)
         nnames++;
     /* A bare UPGRADE never means "everything" (the CLD used to refuse it with
      * DCL's unhelpful CONFLICT \NOP2\). */
-    if (!nnames && !all && !only_sec && !patches && !updates)
+    if (!nnames && !all && !only_sec && !patches && !updates && !family)
         return msg(VU__FAILED, 1, "say what to upgrade: a product name, or /ALL, /PATCHES, "
-                                  "/UPDATES or /SECURITY", 0);
+                                  "/UPDATES, /SECURITY or /ISSINOHO", 0);
+    /* /ISSINOHO alone selects the family's updates; with other selectors it only
+     * adds the family to what they choose from (/ALL, /UPDATES, names). */
+    family_sel = family && !nnames && !all && !only_sec && !patches && !updates;
     if (!value("WORK", work, sizeof work))
         strcpy(work, "VUPDATE$ROOT:[KITS]");
     ctx_options(&c);
@@ -1484,7 +1706,8 @@ static unsigned int do_upgrade(void)
                 named = 1;
         if (!vu_finding_actionable(f->kind)
             || !(all || named || (only_sec && (c.flags[i] & VU_FL_SECURITY))
-                 || (patches && f->kind == VU_F_PATCH) || (updates && f->kind == VU_F_UPDATE)))
+                 || (patches && f->kind == VU_F_PATCH) || (updates && f->kind == VU_F_UPDATE)
+                 || (family_sel && f->entry && f->entry->type == VU_T_FAMILY)))
             continue;
         /* Excluded (D29): skipped when selected by kind, refused when named. */
         if (f->excluded && named) {
@@ -1529,8 +1752,15 @@ static unsigned int do_upgrade(void)
             else
                 st = add_job(&c, e, 0);
         }
-        if (!found)
-            msg(VU__NOTFOUND, 2, names[m], "no update or patch for this node in the catalogue");
+        if (!found) {
+            const vu_product *p = vu_inventory_find(&c.inv, names[m]);
+            if (p && same_name(p->producer, VU_FAMILY_PRODUCER) && !c.family)
+                msg(VU__NOTFOUND, 2, names[m], "an ISSINOHO product: add /ISSINOHO to look on GitHub");
+            else if (p && same_name(p->producer, VU_FAMILY_PRODUCER))
+                msg(VU__NOTFOUND, 2, names[m], "no newer kit in the ISSINOHO family for this node");
+            else
+                msg(VU__NOTFOUND, 2, names[m], "no update or patch for this node in the catalogue");
+        }
     }
     /* Prerequisites not installed yet, transitively: the portal's list plus the
      * KIT DEPENDENCIES of each kit's release notes (N22). */
@@ -1644,6 +1874,15 @@ static unsigned int do_upgrade(void)
         st = msg(VU__FAILED, 1, "the prerequisites form a cycle", 0);
         goto out;
     }
+    /* VUPDATE's own kit (from the family, D32) goes last: the rest of the run
+     * doesn't depend on the image being replaced under it. Nothing needs it first. */
+    for (i = 0; i + 1 < njobs; i++)
+        if (jobs[order[i]].e->type == VU_T_FAMILY && same_name(jobs[order[i]].e->product, "VUPDATE")) {
+            size_t me = order[i];
+            memmove(&order[i], &order[i + 1], (njobs - i - 1) * sizeof order[0]);
+            order[njobs - 1] = me;
+            break;
+        }
     printf("%s %lu kit%s, in this order:\n",
            dry ? "Dry run: would install" : download_only ? "Download" : "Install",
            (unsigned long)njobs, njobs == 1 ? "" : "s");

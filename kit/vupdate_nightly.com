@@ -1,6 +1,8 @@
 $! VUPDATE_NIGHTLY.COM - check the VSI Service Platform every night (never installs)
 $!
-$!   @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START [time]   queue it (default 02:00 daily)
+$!   @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START [time] [ISSINOHO]
+$!                                                     queue it (default 02:00 daily);
+$!                                                     ISSINOHO: CHECK/ISSINOHO (D32)
 $!   @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY STOP [ALL]     remove the queued job (ALL: every
 $!                                                     user's, as PRODUCT REMOVE does)
 $!   @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY NOW            run a check now, interactively
@@ -18,6 +20,8 @@ $! logical VUPDATE$NOTIFY_MAIL names a mail address, mails the report there.
 $! Files, in VUPDATE$ROOT:[DATA]: NIGHTLY.LIS (the last report), NIGHTLY_FINDINGS.LIS
 $! (what is compared), NIGHTLY_FAILURE.LIS (the last failed check's messages, kept until
 $! the next failure), VUPDATE_NIGHTLY.LOG (the batch log).
+$! NIGHTLY_OPTIONS.DAT holds the CHECK qualifiers START chose (the job file can't:
+$! see above); START without ISSINOHO deletes it.
 $! Logicals: VUPDATE$NIGHTLY_TIME (hh:mm), VUPDATE$NIGHTLY_QUEUE (default SYS$BATCH).
 $!
 $ set noon
@@ -29,10 +33,18 @@ $ jobname = "VUPDATE_NIGHTLY"
 $ queue = f$trnlnm("VUPDATE$NIGHTLY_QUEUE")
 $ if queue .eqs. "" then queue = "SYS$BATCH"
 $ at = p2
+$ family = 0
+$ if mode .eqs. "START" .and. f$edit(p2, "UPCASE,TRIM") .eqs. "ISSINOHO"
+$ then
+$   family = 1
+$   at = p3
+$ endif
+$ if mode .eqs. "START" .and. f$edit(p3, "UPCASE,TRIM") .eqs. "ISSINOHO" then family = 1
 $ if at .eqs. "" then at = f$trnlnm("VUPDATE$NIGHTLY_TIME")
 $ if at .eqs. "" then at = "02:00"
 $ data = "VUPDATE$ROOT:[DATA]"
 $ jobfile = data + "VUPDATE_NIGHTLY_JOB.COM"
+$ optfile = data + "NIGHTLY_OPTIONS.DAT"
 $ if mode .eqs. "START" then goto start
 $ if mode .eqs. "STOP" then goto stop
 $ if mode .eqs. "RUN" then goto run
@@ -42,12 +54,23 @@ $ exit 44
 $!
 $ start:
 $ gosub remove_jobs
+$ if f$search(optfile) .nes. "" then delete/nolog 'optfile';*
+$ if family
+$ then
+$   open/write/error=opt_failed o 'optfile'
+$   write o "/ISSINOHO"
+$   close o
+$ endif
 $ after = f$cvtime("TOMORROW+" + at, "ABSOLUTE")
 $ if f$cvtime(at) .gts. f$cvtime() then after = f$cvtime(at, "ABSOLUTE")
 $ gosub submit
 $ if .not. ok then exit 44
 $ write sys$output "VUPDATE_NIGHTLY: queued on ''queue' for ''after', then daily at ''at'"
+$ if family then write sys$output "VUPDATE_NIGHTLY: the check includes the ISSINOHO family (/ISSINOHO)"
 $ exit 1
+$ opt_failed:
+$ write sys$error "VUPDATE_NIGHTLY: cannot write ", optfile
+$ exit 44
 $!
 $ stop:
 $ gosub remove_jobs
@@ -62,13 +85,22 @@ $ gosub submit
 $ check:
 $ set command VUPDATE$ROOT:[COM]VUPDATE.CLD
 $ if f$search("''data'NIGHTLY_MSG.LIS") .nes. "" then delete/nolog 'data'NIGHTLY_MSG.LIS;*
+$! Qualifiers START recorded (only /ISSINOHO so far); anything else is ignored.
+$ quals = ""
+$ if f$search(optfile) .eqs. "" then goto noopt
+$ open/read/error=noopt o 'optfile'
+$ read/end=optdone/error=optdone o line
+$ if f$edit(line, "UPCASE,TRIM") .eqs. "/ISSINOHO" then quals = "/ISSINOHO"
+$ optdone:
+$ close o
+$ noopt:
 $ define/user sys$output 'data'NIGHTLY_MSG.LIS
 $ define/user sys$error 'data'NIGHTLY_MSG.LIS
-$ vupdate check/output='data'NIGHTLY.LIS
+$ vupdate check/output='data'NIGHTLY.LIS 'quals'
 $ st = $status
 $ sev = st .and. 7
 $ bad = sev .eq. 0 .or. sev .eq. 2 .or. sev .eq. 4  ! warning, error, fatal
-$! The findings: report lines minus the two header lines (date, cache age), and the
+$! The findings: report lines minus the header lines (date, cache ages), and the
 $! message when the check failed.
 $ open/write f 'data'NIGHTLY_NEW.LIS
 $ nupd = 0
@@ -81,6 +113,7 @@ $ rloop:
 $ read/end=rdone r line
 $ if f$locate("VUPDATE CHECK on", line) .eq. 0 then goto rloop
 $ if f$locate("VSI catalogue:", line) .eq. 0 then goto rloop
+$ if f$locate("ISSINOHO family:", line) .eq. 0 then goto rloop
 $ if f$locate("/ALL also lists", line) .lt. f$length(line) then goto rloop
 $! Excluded findings come last and don't count as changes (D29).
 $ if f$locate("Excluded on this node", line) .eq. 0 then goto rdone

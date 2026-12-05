@@ -1,4 +1,4 @@
-/* vu_kit.c - see vu_kit.h. OpenSSL for MD5, zlib for inflate. */
+/* vu_kit.c - see vu_kit.h. OpenSSL for MD5 and SHA-256, zlib for inflate. */
 #include "vu_kit.h"
 
 #include <openssl/evp.h>
@@ -8,7 +8,8 @@
 
 #define CHUNK 65536
 
-int vu_md5_file(const char *path, char hex[33])
+/* The digest of a file as lower-case hex (2 * len digits). 0, -1 unreadable. */
+static int digest_file(const char *path, const EVP_MD *md_type, unsigned int len, char *hex)
 {
     static const char hx[] = "0123456789abcdef";
     FILE *f = fopen(path, "rb");
@@ -21,21 +22,31 @@ int vu_md5_file(const char *path, char hex[33])
         return -1;
     buf = (unsigned char *)malloc(CHUNK);
     c = EVP_MD_CTX_new();
-    ok = buf && c && EVP_DigestInit_ex(c, EVP_md5(), NULL);
+    ok = buf && c && EVP_DigestInit_ex(c, md_type, NULL);
     while (ok && (n = fread(buf, 1, CHUNK, f)) > 0)
         ok = EVP_DigestUpdate(c, buf, n);
-    ok = ok && !ferror(f) && EVP_DigestFinal_ex(c, md, &mdlen) && mdlen == 16;
+    ok = ok && !ferror(f) && EVP_DigestFinal_ex(c, md, &mdlen) && mdlen == len;
     EVP_MD_CTX_free(c);
     free(buf);
     fclose(f);
     if (!ok)
         return -1;
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < len; i++) {
         hex[2 * i] = hx[md[i] >> 4];
         hex[2 * i + 1] = hx[md[i] & 15];
     }
-    hex[32] = '\0';
+    hex[2 * len] = '\0';
     return 0;
+}
+
+int vu_md5_file(const char *path, char hex[33])
+{
+    return digest_file(path, EVP_md5(), 16, hex);
+}
+
+int vu_sha256_file(const char *path, char hex[65])
+{
+    return digest_file(path, EVP_sha256(), 32, hex);
 }
 
 static unsigned long get16(const unsigned char *p)

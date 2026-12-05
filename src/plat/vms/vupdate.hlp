@@ -19,6 +19,11 @@
  VUPDATE never installs an OpenVMS upgrade: it reports one. Kits must pass
  VSI's signature check (PCSI SIGNED_KIT) or PRODUCT INSTALL refuses them.
 
+ With /ISSINOHO, CHECK and UPGRADE also cover the installed products of the
+ ISSINOHO family of OpenVMS ports (GNU tools, curl, VUPDATE itself and the
+ rest), from their GitHub releases. Without /ISSINOHO, or on a system with no
+ ISSINOHO product, nothing changes.
+
 2 LOGIN
  Asks for your VSI portal user name (e-mail) and password, checks them
  with the VSI sign-in service and saves them for later VUPDATE commands
@@ -91,6 +96,19 @@
  E, T or X). Without it, such kits are offered only for a product whose
  installed version is itself a field-test one.
 
+3 /ISSINOHO
+ Also checks the installed ISSINOHO products (producer ISSINOHO in PRODUCT
+ SHOW PRODUCT) against the ISSINOHO family's releases on GitHub, as the
+ family site lists them (openvms.issinoho.com/releases.json, cached for an
+ hour). Newer kits are listed under "Updates from the ISSINOHO family
+ (GitHub)" and counted in the exit status; /ALL adds the ones up to date.
+ Products not in the family's releases are left out.
+
+ On a system with no ISSINOHO product /ISSINOHO does nothing: nothing is
+ fetched and the report is unchanged. No VSI portal account is needed for
+ the family: without VUPDATE LOGIN only the family is checked. When the
+ family's list can't be fetched, CHECK says so and reports the rest.
+
 3 /OUTPUT
    /OUTPUT=file
 
@@ -120,7 +138,7 @@
 2 UPGRADE
  Downloads and installs kits: the products named (a patch by its family
  name, VMS842L2A_SYS, or just SYS), or a whole class with
- /ALL, /PATCHES, /UPDATES or /SECURITY. Kits they need first are added
+ /ALL, /PATCHES, /UPDATES, /SECURITY or /ISSINOHO. Kits they need first are added
  when not installed already, and everything is put in install order.
 
  VUPDATE shows the list and asks once before installing. For each kit it
@@ -197,6 +215,19 @@
 
 3 /FIELD_TEST
  As for CHECK: also considers field-test kits.
+
+3 /ISSINOHO
+ Adds the installed ISSINOHO products (see CHECK /ISSINOHO). Alone,
+ UPGRADE/ISSINOHO installs every update CHECK/ISSINOHO lists; with a name
+ (UPGRADE GREP/ISSINOHO), /ALL or /UPDATES it adds the family to what they
+ select from.
+
+ Each kit is downloaded from its GitHub release and checked against the
+ release's SHA256SUMS file; a kit not listed there, or whose SHA-256
+ differs, is not installed. Family kits carry no VSI signature, so their
+ PRODUCT INSTALL has no SIGNED_KIT option. They are full kits: the warning
+ about patch recovery data applies to them too. VUPDATE's own kit, when it
+ is one of them, is installed last; run VUPDATE$SETUP.COM again afterwards.
 
 3 /PATCHES
  Every OpenVMS patch CHECK lists.
@@ -285,6 +316,8 @@
  VUPDATE$PROXY         a proxy URL for all VUPDATE connections
  VUPDATE$EXCLUSIONS    another exclusion list than [DATA]EXCLUSIONS.DAT
  VUPDATE$LOG           another change log than [DATA]VUPDATE.LOG
+ VUPDATE$FAMILY_URL    another ISSINOHO family list than
+                       https://openvms.issinoho.com/releases.json
 
 2 Examples
    $ VUPDATE LOGIN
@@ -295,6 +328,8 @@
    $ VUPDATE UPGRADE/PATCHES/NOREBOOT
    $ VUPDATE UPGRADE/ALL/DOWNLOAD_ONLY/WORK=DKA100:[KITS]
    $ VUPDATE UPGRADE/PATCHES/DRY_RUN
+   $ VUPDATE CHECK/ISSINOHO
+   $ VUPDATE UPGRADE/ISSINOHO
    $ VUPDATE EXCLUDE OPENSSH
    $ VUPDATE EXCLUDE PERFMGMT/HOLD
    $ VUPDATE INCLUDE OPENSSH

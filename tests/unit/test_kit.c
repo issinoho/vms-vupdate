@@ -43,6 +43,11 @@ int main(void)
     char hex[33], err[256];
     int n;
     CHECK(vu_md5_file("tests/data/no-such-file.zip", hex) == -1);
+    {
+        char h2[65];
+        CHECK(vu_sha256_file("tests/data/kit_test.zip", h2) == 0
+              && strcmp(h2, "212b8261771d74fefbbb172995682a7d0e6cb23f61196c3fd9f55c089209d021") == 0);
+    }
     /* Also shows the copy on a node is byte-exact (sftp put). */
     CHECK(vu_md5_file("tests/data/kit_test.zip", hex) == 0
           && strcmp(hex, "f933fc2283ca790c9c70890928f2204d") == 0);

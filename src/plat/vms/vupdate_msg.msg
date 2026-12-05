@@ -52,4 +52,10 @@ EXCLUSIONS  <!UL exclusion!%S on this node (!AZ)>/FAO=2
 BADEXCL     <line !UL of !AZ can't be read: correct or delete that line>/FAO=2
 EXCLUDED    <!AZ is excluded on this node: VUPDATE INCLUDE it first>/FAO=1
 
+! /ISSINOHO (D32).
+        .SEVERITY       WARNING
+FAMILY      <ISSINOHO family not checked: !AZ>/FAO=1
+        .SEVERITY       ERROR
+SHA256      <!AZ: SHA-256 mismatch, expected !AZ>/FAO=2
+
         .END

@@ -14,6 +14,7 @@ It needs a VSI portal account. It is not a VSI product.
     $ VUPDATE UPGRADE/PATCHES/NOREBOOT   ! every patch that needs no reboot
     $ VUPDATE UPGRADE/ALL/DRY_RUN    ! what it would do, with the PCSI commands
     $ VUPDATE EXCLUDE OPENSSH        ! never offer it here (/HOLD: no updates)
+    $ VUPDATE CHECK/ISSINOHO         ! also the ISSINOHO ports, from GitHub
     $ VUPDATE HELP                   ! all commands and qualifiers
 
 Setting it up
@@ -76,6 +77,16 @@ refuses one that is named. The list is VUPDATE$ROOT:[DATA]EXCLUSIONS.DAT.
 Each PRODUCT INSTALL and its outcome, and each EXCLUDE and INCLUDE, is
 appended to VUPDATE$ROOT:[DATA]VUPDATE.LOG with the time and user.
 
+ISSINOHO ports
+--------------
+With /ISSINOHO, CHECK and UPGRADE also cover installed ISSINOHO products (the
+family of OpenVMS ports VUPDATE belongs to), from their GitHub releases as
+openvms.issinoho.com lists them. UPGRADE/ISSINOHO installs their updates; each
+kit is checked against its release's SHA256SUMS and installed without
+SIGNED_KIT, as these kits carry no VSI signature. No VSI account is needed for
+them. Without the qualifier, or with no ISSINOHO product installed, nothing
+changes.
+
 Licences
 --------
 VUPDATE never registers or changes a licence. CHECK lists registered licences
@@ -87,7 +98,7 @@ its PAKs with VLMF (github.com/issinoho/vms-vlmf, GOLD A) or LICENSE REGISTER.
 
 Nightly check
 -------------
-    $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START [hh:mm]   ! default 02:00
+    $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START [hh:mm] [ISSINOHO]  ! default 02:00
     $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY STOP
     $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY NOW             ! one check now
 

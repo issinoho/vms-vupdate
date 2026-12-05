@@ -1,12 +1,12 @@
 ! vupdate.cld - DCL verb VUPDATE.
 !   VUPDATE LOGIN [/USERNAME=e-mail]
 !   VUPDATE LOGOUT
-!   VUPDATE CHECK [/SECURITY] [/FIELD_TEST] [/ALL] [/REFRESH] [/OUTPUT=file]
+!   VUPDATE CHECK [/SECURITY] [/FIELD_TEST] [/ALL] [/REFRESH] [/OUTPUT=file] [/ISSINOHO]
 !   VUPDATE SHOW product [/FIELD_TEST] [/REFRESH]
 !   VUPDATE UPGRADE [product[,...]] [/ALL] [/PATCHES] [/UPDATES] [/SECURITY]
 !                   [/NOREBOOT] [/NOCONFIRM] [/DISCARD_RECOVERY_DATA]
 !                   [/FIELD_TEST] [/DOWNLOAD_ONLY] [/DRY_RUN]
-!                   [/WORK=directory] [/REFRESH]
+!                   [/WORK=directory] [/REFRESH] [/ISSINOHO]
 !   VUPDATE EXCLUDE [product[,...] [/HOLD]]      (no product: list them)
 !   VUPDATE INCLUDE product[,...]
 !   VUPDATE HELP [topic...]
@@ -41,6 +41,7 @@ define syntax VU_CHECK
     qualifier ALL
     qualifier REFRESH
     qualifier OUTPUT, value(required, type=$FILE)
+    qualifier ISSINOHO
 
 define syntax VU_SHOW
     parameter P1, label=ACTION, value(required, type=ACTIONS)
@@ -63,6 +64,7 @@ define syntax VU_UPGRADE
     qualifier DRY_RUN
     qualifier WORK, value(required, type=$FILE)
     qualifier REFRESH
+    qualifier ISSINOHO
     disallow PRODUCT and ALL
 ! No selection at all is refused by VUPDATE itself, with a message that says
 ! what to give (DCL's own is "CONFLICT ... \NOP2\").

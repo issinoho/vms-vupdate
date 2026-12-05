@@ -30,6 +30,8 @@ $   if f$search("VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY.COM") .nes. "" then -
         @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY STOP ALL
 $   if f$search("VUPDATE$ROOT:[DATA]VUPDATE_NIGHTLY_JOB.COM") .nes. "" then -
         delete/nolog VUPDATE$ROOT:[DATA]VUPDATE_NIGHTLY_JOB.COM;*
+$   if f$search("VUPDATE$ROOT:[DATA]NIGHTLY_OPTIONS.DAT") .nes. "" then -
+        delete/nolog VUPDATE$ROOT:[DATA]NIGHTLY_OPTIONS.DAT;*
 $   if f$search("VUPDATE$ROOT:[DATA]CREDENTIALS.DAT") .nes. "" then -
         delete/nolog VUPDATE$ROOT:[DATA]CREDENTIALS.DAT;*
 $   if f$search("VUPDATE$ROOT:[DATA]*.LIS") .nes. "" then delete/nolog VUPDATE$ROOT:[DATA]*.LIS;*
