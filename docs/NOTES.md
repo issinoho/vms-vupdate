@@ -272,3 +272,7 @@ AXPBOX batch): VERSION 0.4.0, CHECK, EXCLUDE, the bare UPGRADE message (now nami
 UPGRADE/ALL/DRY_RUN; from the installed kit, CHECK/ISSINOHO (x86: GAWK, ZLIB, ZSTD; AXPBOX: all
 current), UPGRADE/ISSINOHO/DRY_RUN (x86: the 3 without SIGNED_KIT; AXPBOX: nothing to upgrade) and
 HELP CHECK /ISSINOHO; nightly jobs still queued on their job files.
+With the installed 0.4.0 (2026-12-05, x86): UPGRADE/ISSINOHO/NOCONFIRM installed GAWK V5.4-2E1, ZLIB
+V1.4-0E1 and ZSTD V1.6-0E1 from GitHub (each SHA-256 matched, VUPDATE-S-INSTALLED 3 kits); the change
+log has each command and status 1, no family kit directory was left, CHECK/ISSINOHO lists no family
+update.
