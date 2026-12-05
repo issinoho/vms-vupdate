@@ -246,3 +246,20 @@ give; UPGRADE/PATCHES/DRY_RUN unchanged.
 0.3.1 kits (2026-12-04) installed over 0.3.0 on both nodes, no recovery data (x86 interactive,
 AXPBOX batch): the post-install text shows the re-run-setup note; from the installed kit, VERSION
 0.3.1, the bare UPGRADE message, CHECK, EXCLUDE and UPGRADE/ALL/DRY_RUN; nightly jobs still queued.
+
+N34. **/ISSINOHO on both nodes** (2026-12-04, dev tree). The feed (115 KB, 42 repos, generated every
+six hours) lacked 0.3.1 an hour after its release, the lag D32 accepts. Every .PCSI asset in it is a
+multiple of 8192 bytes. Release downloads redirect to objects.githubusercontent.com: vu_http_download
+follows. x86 (E9.2-4): CHECK/ISSINOHO listed 99 family rows for X86 and 4 updates (GAWK, VTOP field
+test, ZLIB, ZSTD) beside VSI's 6, exit VU__UPDATES 10; /ALL listed 35 up to date; plain CHECK's
+report unchanged (no family lines). UPGRADE/ISSINOHO/DRY_RUN listed the 4 with PRODUCT INSTALL
+.../OPTIONS=(NOCONFIRM). UPGRADE GREP without /ISSINOHO: "an ISSINOHO product: add /ISSINOHO".
+VUPDATE$FAMILY_URL at a missing page: %VUPDATE-W-FAMILY ... HTTP 404 and the report line, VSI results
+intact. With VUPDATE$CREDENTIALS at a missing file and /REFRESH: "VSI catalogue: not checked", the
+family's 4 updates. UPGRADE VTOP/ISSINOHO/DRY_RUN/DOWNLOAD_ONLY: SHA256SUMS fetched, kit downloaded
+from GitHub, SHA-256 matched, file fixed 8192 records (368 blocks); PRODUCT LIST read it
+(PCSI-I-NOTSIGNED: the family's kits are unsigned, so SIGNED_KIT would refuse them); files deleted.
+AXPBOX (batch): TEST-OK, image built, CHECK/ISSINOHO/ALL: 44 rows for AXP, its 8 family products all
+current, VSI results as before. Not run: a real PRODUCT INSTALL of a family kit, the nightly job
+with START ISSINOHO, a node with no ISSINOHO product (the check is one line, vu_family_installed,
+unit-tested).

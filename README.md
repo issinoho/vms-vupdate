@@ -20,6 +20,8 @@ $ VUPDATE UPGRADE/PATCHES/NOREBOOT      ! every patch that needs no reboot
 $ VUPDATE UPGRADE OPENSSH               ! one product
 $ VUPDATE UPGRADE/ALL/DRY_RUN           ! what it would do, with the PCSI commands
 $ VUPDATE EXCLUDE OPENSSH               ! never offer it here (/HOLD: no updates)
+$ VUPDATE CHECK/ISSINOHO                ! also the ISSINOHO ports, from GitHub
+$ VUPDATE UPGRADE/ISSINOHO              ! install their updates
 $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START   ! a nightly check (never installs)
 $ VUPDATE HELP
 ```
@@ -45,6 +47,12 @@ not supported by VSI; the portal's interface is undocumented and may change.
 - Licences, read-only: `CHECK` lists registered licences ending within 30 days and portal licence
   bundles that would extend or add licences; `UPGRADE <bundle>/DOWNLOAD_ONLY` fetches one for
   [VLMF](https://github.com/issinoho/vms-vlmf) to register. LMF and PAK parsing is VLMF's code.
+- `/ISSINOHO` (CHECK and UPGRADE) adds the installed products of the ISSINOHO family of OpenVMS
+  ports, this one included: their GitHub releases, as [openvms.issinoho.com](https://openvms.issinoho.com)
+  lists them. Each kit is checked against its release's `SHA256SUMS` and installed without
+  `SIGNED_KIT` (the family's kits carry no VSI signature). No VSI account is needed for these. On a
+  system with no ISSINOHO product, or without the qualifier, nothing changes.
+  `VUPDATE_NIGHTLY START [time] ISSINOHO` makes the nightly check include them.
 - A failed kit is kept and retried once at the end; reboot kits are installed together and listed
   for one reboot. OpenVMS upgrades are reported, never installed.
 

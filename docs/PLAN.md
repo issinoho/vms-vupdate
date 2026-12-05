@@ -113,6 +113,12 @@ Like SSHLOGS in vms-dcl-tools.
      and says to register its PAKs with VLMF (GOLD A reads PAKs from a file); per probe (b).
    - Open: copy `vl_lic.c` into VUPDATE with its origin noted (as cJSON, D12), or start a shared
      family core library. Copying is simpler; the copies would drift.
+7. **Built 2026-12-04, not released (D32, N34): `/ISSINOHO`.** The user asked for a switch that adds
+   the whole ISSINOHO family on GitHub to the update process. Settled with the user: the list comes
+   from the family site's feed (one fetch, no GitHub rate limit), downloads from the GitHub release
+   assets checked against SHA256SUMS; installed products only; the nightly job opt-in at START; and
+   (user, mid-way) someone who uses no ISSINOHO product must see no difference at all.
+   Open: a real install of a family kit through UPGRADE/ISSINOHO (system-wide: the user's go-ahead).
 Not planned: IA64.
 
 ## Open questions / risks

@@ -214,3 +214,29 @@ bundle is refused. LMF parsing and PAK reading are vms-vlmf's vl_lic.c, vl_util.
 copied unmodified into src/third/vlmf (from vms-vlmf 8f8f212, then 62c097b), as cJSON (D12); a shared family library
 waits for a third user. Rejected: a pre-install check (needs a hand-kept kit-to-PAK table, and nothing
 to compare against).
+
+D32 (user, 2026-12-04, phase 7). **/ISSINOHO: the ISSINOHO family from GitHub.** CHECK and UPGRADE
+take /ISSINOHO, which adds the installed products of producer ISSINOHO (D9 still keeps them away from
+the VSI catalogue). Source: the family site's feed, https://openvms.issinoho.com/releases.json
+(VUPDATE$FAMILY_URL overrides), which vms-grep's Pages job rebuilds every six hours and on a
+release-published dispatch; cached 1 h in [CACHE]FAMILY.JSON, /REFRESH as for the catalogue. Every
+release in it with an asset `ISSINOHO-<base>-<product>-<version>.PCSI` for this node's base system,
+downloaded from `https://github.com/issinoho/<repo>/releases/download/`, is a candidate; the newest
+by version wins, with D6's field-test rule (a release's newest kit may be for another architecture
+only: vms-grep's vms4 is Alpha-only, x86 stays on vms3). The feed's shape is checked; anything
+else is an error naming where, never guessed at. Installed products only (user): products not in the
+feed are left out, and no family product is offered fresh. **Invisible otherwise (user):** without
+/ISSINOHO nothing changes, and with it on a system with no ISSINOHO product nothing is fetched and the
+report is unchanged. A feed that can't be read is a warning plus a report line; the VSI results still
+come. Without VSI credentials (no store, no fresh catalogue cache) CHECK/ISSINOHO reports the family
+alone. Install: the release's SHA256SUMS is fetched and must list the kit; the .PCSI is downloaded to
+the kit directory as a stream file, its SHA-256 compared, then set to fixed 8192 (as the family's
+READMEs do); PRODUCT INSTALL without SIGNED_KIT (the kits are unsigned, PCSI-I-NOTSIGNED, N34),
+logged as other installs. Family kits are full kits, so D25's recovery-data guard applies. VUPDATE's
+own kit goes last in a run. CHECK lists family updates in their own section after VSI's, counted in
+the exit status; /ALL adds "ISSINOHO family, up to date". UPGRADE/ISSINOHO alone selects the family's
+updates; with names, /ALL or /UPDATES it only widens what they choose from. Exclusions (D29) apply by
+name. Nightly: `VUPDATE_NIGHTLY START [time] ISSINOHO` writes [DATA]NIGHTLY_OPTIONS.DAT, which RUN
+reads for CHECK's qualifiers (the job file is never rewritten, D27); START without it deletes the
+file. Rejected: the GitHub API directly (about 45 calls a refresh against 60 an hour without a token),
+always on (a cost and a report change for people who don't use the family).
