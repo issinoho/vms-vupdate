@@ -1210,28 +1210,79 @@ typedef struct {
     const char *dir;
     int nkits;
     char kitfile[8][128]; /* the first 8 PCSI kits in the archive */
+    char attrs[8][64];    /* SET FILE/ATTRIBUTE values to give each afterwards, or "" */
 } unzip_ctx;
 
-/* Compressed PCSI kits are written as fixed 512-byte records, as VSI's
- * instructions for transferred kits ask (D16); plain .PCSI kits as fixed 8192,
- * the format PCSI itself gives them (it rewrote 512 to 8192 at install);
- * everything else as a plain stream file. */
-static FILE *open_member(const char *name, void *user)
+/* A PCSI kit gets the record format the ZIP recorded for it: ZIPs made on OpenVMS
+ * carry it, and PCSI's signature check covers it (CXX V10.1-4 is fixed 512 with
+ * RAT=CR and fails validation as RAT=NONE; N35, D33). The data is always written
+ * with RAT=NONE, the one way the C RTL writes binary records byte for byte (with
+ * RAT=CR it lost the last 512-byte record); the recorded attributes are set
+ * afterwards (set_attrs). Without a record, compressed kits are fixed 512-byte
+ * records, as VSI's instructions for transferred kits ask (D16), plain .PCSI kits
+ * fixed 8192, the format PCSI itself gives them (D26). Other files are stream
+ * files. */
+static FILE *open_member(const char *name, const vu_rms_attr *a, void *user)
 {
     unzip_ctx *u = (unzip_ctx *)user;
-    char path[400];
-    int kind = vu_kitfile_kind(name);
+    char path[400], rfm[16], mrs[16];
+    int kind = vu_kitfile_kind(name), fd, k = u->nkits;
     snprintf(path, sizeof path, "%s%s", u->dir, name);
-    if (kind == VU_KF_PCSI || kind == VU_KF_COMPRESSED) {
-        if (u->nkits < 8)
-            strncpy(u->kitfile[u->nkits], name, sizeof u->kitfile[0] - 1);
-        u->nkits++;
-        /* open() takes the RMS keywords (fopen is two-argument under /STANDARD=C99). */
-        int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0, "rfm=fix",
-                      kind == VU_KF_PCSI ? "mrs=8192" : "mrs=512", "rat=none");
-        return fd < 0 ? NULL : fdopen(fd, "wb");
+    if (kind != VU_KF_PCSI && kind != VU_KF_COMPRESSED)
+        return fopen(path, "wb");
+    if (k < 8) {
+        strncpy(u->kitfile[k], name, sizeof u->kitfile[0] - 1);
+        u->attrs[k][0] = '\0';
     }
-    return fopen(path, "wb");
+    u->nkits++;
+    if (a && a->rfm == VU_RFM_FIX && (a->lrl > 0 || a->mrs > 0)) {
+        int size = a->lrl > 0 ? a->lrl : a->mrs;
+        snprintf(rfm, sizeof rfm, "rfm=fix");
+        snprintf(mrs, sizeof mrs, "mrs=%d", size);
+        if (k < 8 && (a->rat & (VU_RAT_FTN | VU_RAT_CR | VU_RAT_PRN | VU_RAT_BLK))) {
+            char *t = u->attrs[k];
+            snprintf(t, sizeof u->attrs[0], "RFM:FIX,LRL:%d,MRS:%d", size, size);
+            if (a->rat & VU_RAT_FTN)
+                strcat(t, ",RAT:FTN");
+            if (a->rat & VU_RAT_CR)
+                strcat(t, ",RAT:CR");
+            if (a->rat & VU_RAT_PRN)
+                strcat(t, ",RAT:PRN");
+            if (a->rat & VU_RAT_BLK)
+                strcat(t, ",RAT:BLK");
+        }
+    } else if (a && a->rfm == VU_RFM_STMLF && !a->rat) {
+        snprintf(rfm, sizeof rfm, "rfm=stmlf");
+        snprintf(mrs, sizeof mrs, "mrs=0");
+    } else {
+        /* None recorded, or one VUPDATE doesn't reproduce: as before (D16, D26). */
+        strcpy(rfm, "rfm=fix");
+        strcpy(mrs, kind == VU_KF_PCSI ? "mrs=8192" : "mrs=512");
+    }
+    /* open() takes the RMS keywords (fopen is two-argument under /STANDARD=C99). */
+    fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0, rfm, mrs, "rat=none");
+    return fd < 0 ? NULL : fdopen(fd, "wb");
+}
+
+/* Give the unpacked kits the record attributes their ZIP recorded (open_member).
+ * 0, or a message value. */
+static unsigned int set_attrs(const unzip_ctx *u)
+{
+    int k;
+    for (k = 0; k < u->nkits && k < 8; k++) {
+        char cmd[400];
+        struct dsc$descriptor_s dc;
+        unsigned int st, status = 0, flags = CLI$M_NOCLISYM | CLI$M_NOKEYPAD;
+        if (!u->attrs[k][0])
+            continue;
+        snprintf(cmd, sizeof cmd, "SET FILE/ATTRIBUTE=(%s) %s%s", u->attrs[k], u->dir,
+                 u->kitfile[k]);
+        dsc(&dc, cmd, strlen(cmd));
+        st = lib$spawn(&dc, 0, 0, &flags, 0, 0, &status, 0, 0, 0, 0, 0, 0);
+        if (!(st & 1) || !(status & 1))
+            return msg(VU__KIT, 2, u->kitfile[k], "SET FILE/ATTRIBUTE failed: the kit is kept");
+    }
+    return 0;
 }
 
 /* Download one of a kit's files to path and check its MD5. 0 or a message value. */
@@ -1457,6 +1508,8 @@ static unsigned int fetch_job(ctx_t *c, job_t *j, const char *work)
         n = vu_unzip(path, open_member, &u, err, sizeof err);
         if (n < 0)
             return msg(VU__KIT, 2, f->save_as, err);
+        if ((st = set_attrs(&u)) != 0)
+            return st;
         while (remove(path) == 0)
             ;
         if (j->e->type == VU_T_LICENCE) {
@@ -2084,10 +2137,11 @@ typedef struct {
 } bundle_unzip;
 
 /* Bundle members go to numbered scratch files in [CACHE], deleted once read. */
-static FILE *open_bundle_member(const char *name, void *user)
+static FILE *open_bundle_member(const char *name, const vu_rms_attr *a, void *user)
 {
     bundle_unzip *u = (bundle_unzip *)user;
     (void)name;
+    (void)a;
     if (u->n >= 8)
         return NULL; /* more members than a bundle has: stop */
     snprintf(u->paths[u->n], sizeof u->paths[0], "%s%d.TMP", u->prefix, u->n);

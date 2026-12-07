@@ -240,3 +240,13 @@ name. Nightly: `VUPDATE_NIGHTLY START [time] ISSINOHO` writes [DATA]NIGHTLY_OPTI
 reads for CHECK's qualifiers (the job file is never rewritten, D27); START without it deletes the
 file. Rejected: the GitHub API directly (about 45 calls a refresh against 60 an hour without a token),
 always on (a cost and a report change for people who don't use the family).
+
+D33 (2026-12-07, after N35). **Kits keep the record attributes their ZIP records.** ZIPs made on
+OpenVMS carry each file's RMS attributes (PKWARE VMS extra field 0x000c, the FAT), and PCSI's
+signature check covers them: VSI's CXX V10.1-4 kit is fixed 512 with RAT=CR and fails validation
+as RAT=NONE. vu_unzip reads the field and passes it to the member opener; a PCSI kit recorded as
+fixed (or plain Stream_LF) is written in that format with RAT=NONE, and any recorded RAT (CR, FTN,
+PRN, BLK) is set afterwards with SET FILE/ATTRIBUTE: written directly with RAT=CR the C RTL lost the
+last 512-byte record. Without the field, or for another format, D16 and D26 stand. Other members
+are written as before.
+

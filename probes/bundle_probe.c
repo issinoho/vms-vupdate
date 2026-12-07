@@ -78,9 +78,12 @@ typedef struct {
     char names[16][128];
 } members;
 
-static FILE *open_member(const char *name, void *user)
+static FILE *open_member(const char *name, const vu_rms_attr *a, void *user)
 {
     members *m = (members *)user;
+    if (a)
+        printf("  %s: ZIP records rfm %d, rat %d, lrl %d, mrs %d\n", name, a->rfm, a->rat, a->lrl,
+               a->mrs);
     char path[400];
     if (m->n < 16)
         strncpy(m->names[m->n], name, sizeof m->names[0] - 1);

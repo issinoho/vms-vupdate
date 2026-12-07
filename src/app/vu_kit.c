@@ -128,8 +128,40 @@ done:
     return rc;
 }
 
+int vu_zip_rms_attr(const unsigned char *x, unsigned long xlen, vu_rms_attr *a)
+{
+    unsigned long p = 0;
+    while (p + 4 <= xlen) {
+        unsigned long tag = get16(x + p), len = get16(x + p + 2), q, end;
+        if (p + 4 + len > xlen)
+            return 0;
+        if (tag == 0x000c && len >= 4) {
+            /* PKWARE VMS: CRC-32 of the rest, then tag/size/value attributes. */
+            q = p + 8;
+            end = p + 4 + len;
+            while (q + 4 <= end) {
+                unsigned long at = get16(x + q), asz = get16(x + q + 2);
+                if (q + 4 + asz > end)
+                    return 0;
+                if (at == 4 && asz >= 18) { /* ATR$C_RECATTR: the FAT */
+                    const unsigned char *fat = x + q + 4;
+                    a->rfm = fat[0] & 0x0f;
+                    a->rat = fat[1] & 0x0f;
+                    a->lrl = (int)get16(fat + 2);
+                    a->mrs = (int)get16(fat + 16);
+                    return 1;
+                }
+                q += 4 + asz;
+            }
+        }
+        p += 4 + len;
+    }
+    return 0;
+}
+
 int vu_unzip(const char *zippath, vu_open_out op, void *user, char *err, size_t errsz)
 {
+    static unsigned char xbuf[65536];
     FILE *f = fopen(zippath, "rb");
     static unsigned char tail[22 + 65535]; /* static: 64 KB is a lot of stack */
     unsigned char h[46];
@@ -188,7 +220,8 @@ int vu_unzip(const char *zippath, vu_open_out op, void *user, char *err, size_t 
         xlen = get16(h + 30);
         clen = get16(h + 32);
         loff = get32(h + 42);
-        if (nlen >= sizeof name || fread(name, 1, nlen, f) != nlen)
+        if (nlen >= sizeof name || fread(name, 1, nlen, f) != nlen
+            || (xlen && fread(xbuf, 1, xlen, f) != xlen))
             goto bad;
         name[nlen] = '\0';
         next = cdoff + 46 + (long)(nlen + xlen + clen);
@@ -213,7 +246,12 @@ int vu_unzip(const char *zippath, vu_open_out op, void *user, char *err, size_t 
             || fseek(f, (long)loff + delta + 30 + (long)(get16(lh + 26) + get16(lh + 28)),
                      SEEK_SET) != 0)
             goto bad;
-        if (!(out = op(b, user))) {
+        {
+            vu_rms_attr attr;
+            memset(&attr, 0, sizeof attr);
+            out = op(b, vu_zip_rms_attr(xbuf, xlen, &attr) ? &attr : NULL, user);
+        }
+        if (!out) {
             seterr(err, errsz, "cannot create", b);
             goto fail;
         }

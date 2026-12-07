@@ -276,3 +276,22 @@ With the installed 0.4.0 (2026-12-05, x86): UPGRADE/ISSINOHO/NOCONFIRM installed
 V1.4-0E1 and ZSTD V1.6-0E1 from GitHub (each SHA-256 matched, VUPDATE-S-INSTALLED 3 kits); the change
 log has each command and status 1, no family kit directory was left, CHECK/ISSINOHO lists no family
 update.
+
+N35. **Why CXX and OpenSSH failed to install on x86** (2026-12-07; the user's run of 4-Dec, change log
+status %X1652800A for both). Read-only, with the kept kits and a fresh download (bundle_probe, package
+1773). **CXX V10.1-4:** PRODUCT LIST: PCSI-E-VALFAILED, "rsa routines::bad signature", so SIGNED_KIT
+refused it before installing. The kept kit and a fresh one were byte-identical (MD5) and the ZIP's MD5
+matched the portal's; the fresh member, left as the Stream_LF file the probe wrote, validated; set to
+fixed 512 RAT=NONE (what VUPDATE wrote, D16) it failed; fixed 512 RAT=CR passed. The ZIP was made on
+OpenVMS (create_system 2) and records, in a PKWARE VMS extra field, fixed 512 RAT=CR for the kit and
+Stream_LF RAT=CR for its _VNC manifest. Writing the kit straight away with RAT=CR through the C RTL
+gave 174709 blocks instead of 174710 (one record lost) and PRODUCT LIST then failed with ACCVIO: hence
+D33's RAT=NONE then SET FILE/ATTRIBUTE. With D33, UPGRADE CXX,OPENSSH/DRY_RUN/DOWNLOAD_ONLY in the dev
+tree wrote CXX 174710 blocks, fixed 512 RAT=CR, validated (VSIVALPASSED), and OpenSSH (recorded RAT
+none) as before, validated. **OpenSSH V9.9-2D:** the kit validates; its preconfigure procedure
+(SSH$PRE_INSTALL_TASKS.COM, read from the kit) aborts the install (SSH$PCSI_ABORT, NOT_PRECOND_MET)
+when any process of SSH$SSH or SSH$SSHD runs: the SSH server process carrying the session is one. An
+SSH session can't install OpenSSH: it needs the console or a TELNET/DECterm session after
+@SYS$STARTUP:SSH$SHUTDOWN. The procedure also refuses without the listed privileges or with a
+non-default /DESTINATION. Nothing for VUPDATE to change; the help could say so.
+
