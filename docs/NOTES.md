@@ -294,4 +294,9 @@ when any process of SSH$SSH or SSH$SSHD runs: the SSH server process carrying th
 SSH session can't install OpenSSH: it needs the console or a TELNET/DECterm session after
 @SYS$STARTUP:SSH$SHUTDOWN. The procedure also refuses without the listed privileges or with a
 non-default /DESTINATION. Nothing for VUPDATE to change; the help could say so.
+Released as 0.4.1 (2026-12-07): both kits installed over 0.4.0 (AXPBOX in batch), nightly jobs kept;
+from the installed kit CHECK, CHECK/ISSINOHO, EXCLUDE, UPGRADE/ALL/DRY_RUN and the help. With the
+user's go-ahead, on x86 the leftover kits in VUPDATE$ROOT:[KITS] were deleted and the installed 0.4.1
+ran UPGRADE CXX/NOCONFIRM: download, MD5, VSIVALPASSED, CXX V10.1-3U1 -> V10.1-4, IVP passed, kit
+directory removed. OpenSSH V9.9-2D is still to be installed from the console.
 

@@ -119,6 +119,8 @@ Like SSHLOGS in vms-dcl-tools.
    assets checked against SHA256SUMS; installed products only; the nightly job opt-in at START; and
    (user, mid-way) someone who uses no ISSINOHO product must see no difference at all.
    A real install (VTOP on x86) went through UPGRADE/ISSINOHO. Not yet run: START ISSINOHO's job.
+   **0.4.1 (2026-12-07, D33, N35):** unpacked kits keep the record attributes their ZIP records;
+   VSI's CXX V10.1-4 failed its signature check without them.
 Not planned: IA64.
 
 ## Open questions / risks
