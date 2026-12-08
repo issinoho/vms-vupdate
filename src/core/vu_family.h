@@ -35,6 +35,10 @@ typedef struct {
 int vu_family_parse(const char *json, int arch, vu_family *fam, char *err, size_t errsz);
 void vu_family_free(vu_family *fam);
 
+/* The number of distinct products (names compared without case) among the rows:
+ * CHECK reports it beside the kit count, which has every release of each. */
+size_t vu_family_products(const vu_family *fam);
+
 /* The kit behind a family row (package_number -(i+1)), or NULL. */
 const vu_famkit *vu_family_kit(const vu_family *fam, const vu_entry *e);
 

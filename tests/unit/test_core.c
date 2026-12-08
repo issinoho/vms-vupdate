@@ -751,6 +751,7 @@ static void test_family(void)
     CHECK(vu_family_parse(json, VU_ARCH_X86, &fam, err, sizeof err) == 0);
     /* x86: grep vms3, gawk, vtop; vms-evil's assets are all refused. */
     CHECK(fam.cat.n == 3);
+    CHECK(vu_family_products(&fam) == 3);
     for (i = 0; i < fam.cat.n; i++) {
         CHECK(fam.cat.e[i].type == VU_T_FAMILY);
         CHECK(fam.cat.e[i].arch == VU_ARCH_X86);
@@ -789,6 +790,22 @@ static void test_family(void)
     vu_plan_free(&pl);
     vu_inventory_free(&inv);
     vu_family_free(&fam);
+
+    /* Products are counted once however many releases have kits, case aside. */
+    {
+        vu_entry e3[3];
+        vu_family f3;
+        memset(e3, 0, sizeof e3);
+        memset(&f3, 0, sizeof f3);
+        strcpy(e3[0].product, "GREP");
+        strcpy(e3[1].product, "GAWK");
+        strcpy(e3[2].product, "grep");
+        f3.cat.e = e3;
+        f3.cat.n = 3;
+        CHECK(vu_family_products(&f3) == 2);
+        f3.cat.n = 0;
+        CHECK(vu_family_products(&f3) == 0);
+    }
 
     /* Alpha: grep vms4 and gawk. */
     CHECK(vu_family_parse(json, VU_ARCH_AXP, &fam, err, sizeof err) == 0);

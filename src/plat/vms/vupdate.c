@@ -843,11 +843,12 @@ static unsigned int do_check(void)
     /* The nightly job skips this line as it does the one above. A feed that failed
      * is reported as a finding instead, so the nightly job notices. */
     if (c.have_fam && c.fam_age >= 0)
-        fprintf(out, "ISSINOHO family: %lu kits for %s (cached %ld min ago)\n",
-                (unsigned long)c.fam.cat.n, c.arch, c.fam_age / 60);
+        fprintf(out, "ISSINOHO family: %lu products, %lu kits for %s (cached %ld min ago)\n",
+                (unsigned long)vu_family_products(&c.fam), (unsigned long)c.fam.cat.n, c.arch,
+                c.fam_age / 60);
     else if (c.have_fam)
-        fprintf(out, "ISSINOHO family: %lu kits for %s (fetched now)\n", (unsigned long)c.fam.cat.n,
-                c.arch);
+        fprintf(out, "ISSINOHO family: %lu products, %lu kits for %s (fetched now)\n",
+                (unsigned long)vu_family_products(&c.fam), (unsigned long)c.fam.cat.n, c.arch);
     if (only_sec)
         fprintf(out, "Showing security fixes only (/SECURITY).\n");
     for (k = 0; k < sizeof order / sizeof order[0]; k++) {

@@ -195,6 +195,19 @@ void vu_family_free(vu_family *fam)
     memset(fam, 0, sizeof *fam);
 }
 
+size_t vu_family_products(const vu_family *fam)
+{
+    size_t i, j, n = 0;
+    for (i = 0; i < fam->cat.n; i++) {
+        for (j = 0; j < i; j++)
+            if (ieq(fam->cat.e[j].product, fam->cat.e[i].product))
+                break;
+        if (j == i)
+            n++;
+    }
+    return n;
+}
+
 const vu_famkit *vu_family_kit(const vu_family *fam, const vu_entry *e)
 {
     long i = -e->package_number - 1;
