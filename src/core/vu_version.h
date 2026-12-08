@@ -3,7 +3,7 @@
 #ifndef VU_VERSION_H
 #define VU_VERSION_H
 
-#define VU_VERSION "0.4.1"
-#define VU_PCSI_VERSION "T0.4-1" /* PCSI form: T = early test release */
+#define VU_VERSION "0.4.2"
+#define VU_PCSI_VERSION "T0.4-2" /* PCSI form: T = early test release */
 
 #endif

@@ -121,6 +121,8 @@ Like SSHLOGS in vms-dcl-tools.
    A real install (VTOP on x86) went through UPGRADE/ISSINOHO. Not yet run: START ISSINOHO's job.
    **0.4.1 (2026-12-07, D33, N35):** unpacked kits keep the record attributes their ZIP records;
    VSI's CXX V10.1-4 failed its signature check without them.
+   **0.4.2 (2026-12-08):** CHECK/ISSINOHO's header gives products and kits ("42 products, 108 kits
+   for X86"): the kit count has every release of each repo and read like a product count.
 Not planned: IA64.
 
 ## Open questions / risks

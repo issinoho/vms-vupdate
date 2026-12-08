@@ -299,4 +299,7 @@ from the installed kit CHECK, CHECK/ISSINOHO, EXCLUDE, UPGRADE/ALL/DRY_RUN and t
 user's go-ahead, on x86 the leftover kits in VUPDATE$ROOT:[KITS] were deleted and the installed 0.4.1
 ran UPGRADE CXX/NOCONFIRM: download, MD5, VSIVALPASSED, CXX V10.1-3U1 -> V10.1-4, IVP passed, kit
 directory removed. OpenSSH V9.9-2D is still to be installed from the console.
-
+Released as 0.4.2 (2026-12-08), CHECK/ISSINOHO's header with products and kits: both kits installed
+over 0.4.1 (AXPBOX in batch), nightly jobs kept; from the installed kit CHECK, EXCLUDE,
+UPGRADE/ALL/DRY_RUN, CHECK/ISSINOHO ("42 products, 108 kits for X86", "24 products, 51 kits for AXP",
+matching releases.json) and the help.
