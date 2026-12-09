@@ -318,3 +318,7 @@ for a dummy held job of another name (so the real nightly job, which was left as
 risk); a second STOP removed nothing. The same probe on the Alpha (AXPVMS, V8.4-2L2) gave the same:
 nothing without `interactive`, both lines with it. Not run: a real PRODUCT REMOVE of VUPDATE (it
 would delete the node's saved portal sign-in).
+Released as 0.4.3 (2026-12-09): both kits built (324 unit checks, TEST-OK, IMAGE-OK) and installed
+over 0.4.2 in batch, nightly jobs kept (x86 entry 562, AXPBOX 505); from the installed kit VERSION
+(`vupdate 0.4.3`) and CHECK/ISSINOHO ("42 products, 110 kits for X86", "24 products, 53 kits for
+AXP").
