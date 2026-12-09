@@ -21,4 +21,5 @@
     in (or log in again): until then they have the old VUPDATE command.
 
 PRODUCT REMOVE VUPDATE deletes the saved portal credentials, the cache and any
-kept kits, removes every user's queued nightly check, and deassigns VUPDATE$ROOT.
+kept kits, removes every user's queued nightly check (naming each), and deassigns
+VUPDATE$ROOT.

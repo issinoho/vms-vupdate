@@ -111,7 +111,7 @@ log and in VUPDATE$ROOT:[DATA]NIGHTLY_FAILURE.LIS, kept until the next failure.
 After upgrading from 0.1.1 or earlier, run VUPDATE_NIGHTLY START again, as the
 user who queued it: the old job is held by file ID and cannot run the new
 procedure. From 0.1.2 an upgrade keeps the job. PRODUCT REMOVE VUPDATE removes
-every user's queued job.
+every user's queued job, and names each one: entry, owner and queue.
 
 The saved credentials
 ---------------------

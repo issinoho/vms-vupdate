@@ -303,3 +303,18 @@ Released as 0.4.2 (2026-12-08), CHECK/ISSINOHO's header with products and kits: 
 over 0.4.1 (AXPBOX in batch), nightly jobs kept; from the installed kit CHECK, EXCLUDE,
 UPGRADE/ALL/DRY_RUN, CHECK/ISSINOHO ("42 products, 108 kits for X86", "24 products, 51 kits for AXP",
 matching releases.json) and the help.
+
+N36. **PRODUCT REMOVE showed nothing of the nightly jobs it removed** (2026-12-09; issue #1, Edwin
+Thornber's third round). On node2 (E9.2-4) PRODUCT REMOVE VUPDATE removed SYSTEM's nightly job and a
+second account's, and left a control job of another name held, as designed, but PCSI showed
+nothing from `VUPDATE_NIGHTLY STOP ALL`. A probe on x86 with two throwaway products, each whose
+removal procedure wrote a line to SYS$OUTPUT and one to SYS$ERROR: with `execute install
+"CONTINUE" remove "@..." ;`, as the kit had it, neither line appeared; with `interactive` added to
+that statement, both did, in a batch job with /OPTIONS=NOCONFIRM too. PCSI has no `execute remove`
+statement (`%PCSI-E-PDFUDK, undefined keyword \remove\`). Changed: the kit's removal statement is
+`interactive`, and STOP names each job it removes: `VUPDATE_NIGHTLY: removed entry 708, queued by
+IAIN on SYS$BATCH`, then the count. That line was run on x86 with a copy of the procedure looking
+for a dummy held job of another name (so the real nightly job, which was left as it was, was not at
+risk); a second STOP removed nothing. The same probe on the Alpha (AXPVMS, V8.4-2L2) gave the same:
+nothing without `interactive`, both lines with it. Not run: a real PRODUCT REMOVE of VUPDATE (it
+would delete the node's saved portal sign-in).

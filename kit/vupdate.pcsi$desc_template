@@ -31,7 +31,9 @@ product @PRODUCER@ @BASE@ VUPDATE @PCSIVERSION@ full ;
     -- Define VUPDATE$ROOT now and protect [DATA]. VUPDATE changes no login or startup
     -- procedure, DCL table or help library: those are post-installation tasks.
     execute postinstall "@PCSI$DESTINATION:[SYS$STARTUP]VUPDATE$STARTUP.COM INSTALL" interactive ;
-    execute install "CONTINUE" remove "@PCSI$DESTINATION:[SYS$STARTUP]VUPDATE$STARTUP.COM REMOVE" ;
+    -- interactive: without it PCSI shows nothing the removal prints, so the nightly
+    -- jobs it removes, every user's, went unseen (issue #1; NOTES N36).
+    execute install "CONTINUE" remove "@PCSI$DESTINATION:[SYS$STARTUP]VUPDATE$STARTUP.COM REMOVE" interactive ;
 
     information POST_INSTALL phase after ;
 

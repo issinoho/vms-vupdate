@@ -28,6 +28,7 @@ $ set noon
 $ mode = f$edit(p1, "UPCASE,TRIM")
 $ if mode .eqs. "" then mode = "NOW"
 $ all = 0
+$ tell = 0
 $ if mode .eqs. "STOP" .and. f$edit(p2, "UPCASE,TRIM") .eqs. "ALL" then all = 1
 $ jobname = "VUPDATE_NIGHTLY"
 $ queue = f$trnlnm("VUPDATE$NIGHTLY_QUEUE")
@@ -73,6 +74,7 @@ $ write sys$error "VUPDATE_NIGHTLY: cannot write ", optfile
 $ exit 44
 $!
 $ stop:
+$ tell = 1
 $ gosub remove_jobs
 $ write sys$output "VUPDATE_NIGHTLY: ''removed' queued job(s) removed"
 $ exit 1
@@ -221,7 +223,8 @@ $ write sys$error "VUPDATE_NIGHTLY: cannot write ", jobfile
 $ return
 $!
 $! remove_jobs: delete this user's queued VUPDATE_NIGHTLY jobs, or with "all" everyone's
-$! (sets removed).
+$! (sets removed). With tell, name each one: at PRODUCT REMOVE, other users' jobs go
+$! too, and the person removing the kit should see whose (vms-vupdate issue #1).
 $ remove_jobs:
 $ removed = 0
 $ junk = f$getqui("CANCEL_OPERATION")
@@ -238,4 +241,5 @@ $ if f$getqui("DISPLAY_JOB", "JOB_EXECUTING", , "FREEZE_CONTEXT") then goto jloo
 $ entry = f$getqui("DISPLAY_JOB", "ENTRY_NUMBER", , "FREEZE_CONTEXT")
 $ delete/entry='entry'
 $ removed = removed + 1
+$ if tell then write sys$output "VUPDATE_NIGHTLY: removed entry ''entry', queued by ''owner' on ''qname'"
 $ goto jloop
