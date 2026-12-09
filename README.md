@@ -30,6 +30,14 @@ $ VUPDATE HELP
 the portal offers, in three runs, with their hidden prerequisites. See [docs/PLAN.md](docs/PLAN.md)
 and [kit/readme.vms](kit/readme.vms) for what UPGRADE does and its limits.
 
+Field-tested by [Edwin Thornber](https://www.edwinthornber.com) on x86-64 nodes under KVM and
+VMware ESXi (V9.2-3 and E9.2-4). On node2 (E9.2-4, KVM), 8-9 Dec 2026: upgrades 0.1.2 → 0.4.0 →
+0.4.2 with the nightly job queued (the job kept its job file, then ran the new procedure and
+queued itself again), the sign-in kept throughout, PRODUCT REMOVE with another account's job
+queued (both nightly jobs removed, a job of another name left alone), START with ISSINOHO, and
+the licence count in the nightly message ([#3](https://github.com/issinoho/vms-vupdate/issues/3);
+docs/NOTES.md N37).
+
 Needs a VSI Service Platform account (sp.vmssoftware.com). VUPDATE is not a VSI product and is
 not supported by VSI; the portal's interface is undocumented and may change.
 

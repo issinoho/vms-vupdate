@@ -322,3 +322,20 @@ Released as 0.4.3 (2026-12-09): both kits built (324 unit checks, TEST-OK, IMAGE
 over 0.4.2 in batch, nightly jobs kept (x86 entry 562, AXPBOX 505); from the installed kit VERSION
 (`vupdate 0.4.3`) and CHECK/ISSINOHO ("42 products, 110 kits for X86", "24 products, 53 kits for
 AXP").
+
+N37. **The field test of 0.1.2 → 0.4.0 → 0.4.2 on node2** (8-9 Dec 2026; issue #3, Edwin Thornber's
+third round; E9.2-4, no patches, SSL3 V3.0-22, KVM). As seen there, all passed: 0.1.2 installed
+fresh, LOGIN, CHECK (183 kits, 10 updates), START 12:15; its job ran and requeued holding the job
+file in [DATA] by the same file ID. 0.4.0 over it with the job queued: VUPDATE_NIGHTLY.COM replaced
+(new file ID), the job still queued on the unchanged job file, CREDENTIALS.DAT the same file; the
+job's next natural run (9 Dec 12:15) used 0.4.0's procedure, ended without error and queued itself
+for 10 Dec from the same job file. 0.4.2 over 0.4.0 the same, the run brought forward with `SET
+ENTRY 6/AFTER=17:15` (the job and its file kept; README.VMS now gives this). PRODUCT REMOVE with
+SYSTEM's job, a second privileged account's (its own START, which left SYSTEM's alone) and a held
+control job of another name: both VUPDATE_NIGHTLY jobs gone, the control job kept, [VUPDATE...]
+and VUPDATE$STARTUP.COM gone, VUPDATE$ROOT deassigned; nothing shown about the jobs (N36, fixed in
+0.4.3). START with ISSINOHO: `ISSINOHO family: 42 products, 109 kits for X86 (fetched now)`. The
+licence count: `; 1 licence finding(s)`. The control run's operator message reached OPERATOR.LOG,
+though a search two minutes after it did not find it yet (OPCOM, not VUPDATE). A first LOGIN failed
+with `Could not resolve: kc.teracloud.com`: the node's own resolver was off. Not tested there: the
+failure mail.
