@@ -26,7 +26,7 @@ $ @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY START   ! a nightly check (never installs)
 $ VUPDATE HELP
 ```
 
-**Status: early test (0.4.3).** On AXPBOX (Alpha V8.4-2L2) it installed all 38 OpenVMS L2 patches
+**Status: early test (0.4.4).** On AXPBOX (Alpha V8.4-2L2) it installed all 38 OpenVMS L2 patches
 the portal offers, in three runs, with their hidden prerequisites. See [docs/PLAN.md](docs/PLAN.md)
 and [kit/readme.vms](kit/readme.vms) for what UPGRADE does and its limits.
 
@@ -36,7 +36,10 @@ VMware ESXi (V9.2-3 and E9.2-4). On node2 (E9.2-4, KVM), 8-9 Dec 2026: upgrades 
 queued itself again), the sign-in kept throughout, PRODUCT REMOVE with another account's job
 queued (both nightly jobs removed, a job of another name left alone), START with ISSINOHO, and
 the licence count in the nightly message ([#3](https://github.com/issinoho/vms-vupdate/issues/3);
-docs/NOTES.md N37).
+docs/NOTES.md N37). On 10 Dec 2026: 0.4.2 → 0.4.3 with the job queued, then a real PRODUCT REMOVE
+with SYSTEM's and another account's jobs queued, which named both jobs it removed and left a job of
+another name alone, and a reinstall with sign-in and START
+([#4](https://github.com/issinoho/vms-vupdate/issues/4); N38).
 
 Needs a VSI Service Platform account (sp.vmssoftware.com). VUPDATE is not a VSI product and is
 not supported by VSI; the portal's interface is undocumented and may change.

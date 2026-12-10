@@ -125,6 +125,8 @@ Like SSHLOGS in vms-dcl-tools.
    for X86"): the kit count has every release of each repo and read like a product count.
    **0.4.3 (2026-12-09, N36, issue #1):** PRODUCT REMOVE names each nightly job it removes (entry,
    owner, queue): the kit's removal step is interactive, so PCSI shows what it prints.
+   **0.4.4 (2026-12-10, N38, issue #5):** the count of jobs removed stays on screen: the removal
+   step ends with a blank line, which PCSI's progress text overwrites instead.
 Not planned: IA64.
 
 ## Open questions / risks
