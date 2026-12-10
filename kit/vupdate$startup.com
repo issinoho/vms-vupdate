@@ -28,6 +28,10 @@ $   if f$trnlnm("VUPDATE$ROOT", "LNM$SYSTEM_TABLE") .eqs. "" then -
         define/system/executive_mode/translation_attributes=concealed VUPDATE$ROOT 'dev''root'
 $   if f$search("VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY.COM") .nes. "" then -
         @VUPDATE$ROOT:[COM]VUPDATE_NIGHTLY STOP ALL
+$! PCSI writes its progress text over the last line printed, so end with a blank
+$! line, as the install text does, or STOP's count of the jobs removed is lost
+$! (issue #5).
+$   write sys$output ""
 $   if f$search("VUPDATE$ROOT:[DATA]VUPDATE_NIGHTLY_JOB.COM") .nes. "" then -
         delete/nolog VUPDATE$ROOT:[DATA]VUPDATE_NIGHTLY_JOB.COM;*
 $   if f$search("VUPDATE$ROOT:[DATA]NIGHTLY_OPTIONS.DAT") .nes. "" then -

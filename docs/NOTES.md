@@ -339,3 +339,26 @@ licence count: `; 1 licence finding(s)`. The control run's operator message reac
 though a search two minutes after it did not find it yet (OPCOM, not VUPDATE). A first LOGIN failed
 with `Could not resolve: kc.teracloud.com`: the node's own resolver was off. Not tested there: the
 failure mail.
+
+N38. **PCSI's progress text overwrote the removal's last line** (2026-12-10; issues #4 and #5, Edwin
+Thornber's fourth round, node2, E9.2-4). The real PRODUCT REMOVE VUPDATE that N36 did not run
+passed there with 0.4.3 (#4): with SYSTEM's and EDWIN's nightly jobs queued and a held control job
+of another name, it printed `removed entry 12, queued by EDWIN on SYS$BATCH` and `removed entry 10,
+queued by SYSTEM on SYS$BATCH`, removed both, left the control job, and left no product,
+VUPDATE$ROOT, [VUPDATE...] or startup file; the upgrade 0.4.2 → 0.4.3 before it kept the job, its
+job file and the sign-in, and a reinstall, sign-in and START 20:00 ISSINOHO after it worked. But
+the count line, `VUPDATE_NIGHTLY: 2 queued job(s) removed`, was overwritten on the terminal, which
+was left with `...100%ved` (#5). The cause, from a probe on x86 with two throwaway products whose
+interactive removal procedure printed the same three lines, removed from a terminal session
+(`tools/ptydrive.py`) and the raw bytes kept: VMS ends each record written to a terminal with a
+carriage return, not a line feed, and PCSI writes its progress text straight after, so
+`...removed\r...70%...80%...100%` lands on the last line printed. With a blank line written after
+the count, the bytes were `...removed\r\n\r...70%...`: PCSI overwrote the empty line and the count
+stayed. The install text already ended with a blank line, which is why only the removal showed it.
+Changed: VUPDATE$STARTUP.COM REMOVE writes a blank line after VUPDATE_NIGHTLY STOP (not STOP
+itself, so STOP run by hand prints nothing more). Not run: a real PRODUCT REMOVE of 0.4.4 (it would
+delete the node's saved portal sign-in); the probe shows the bytes it changes.
+Released as 0.4.4 (2026-12-10): both kits built (324 unit checks on VMS, 327 on Linux, TEST-OK,
+IMAGE-OK) and installed over 0.4.3 in batch, nightly jobs kept (x86 entry 766, AXPBOX 609); from the
+installed kit VERSION (`vupdate 0.4.4`), the blank line found in SYS$STARTUP:VUPDATE$STARTUP.COM,
+and CHECK/ISSINOHO ("42 products, 112 kits for X86", "24 products, 55 kits for AXP").
